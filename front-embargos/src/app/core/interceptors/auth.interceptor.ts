@@ -1,73 +1,81 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { catchError, Observable, switchMap, throwError } from 'rxjs';
-import { AuthService } from '../services/auth.service';
+import { catchError, defer, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { AuthService, MANAGED_LOGOUT } from '../services/auth.service';
+import { environment } from '../../../environments/environment';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
-  private redirectingToLogin = false;
-
-  constructor(
-    private readonly authService: AuthService,
-    private readonly router: Router,
-  ) {}
+  constructor(private readonly auth: AuthService, private readonly router: Router) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    const request = this.withAccessToken(req);
+    const path = this.gatewayPath(req.url);
+    if (!path || this.isPublic(req.method, path) ||
+        (path === environment.authApiPath + '/logout' && req.context.get(MANAGED_LOGOUT))) {
+      return next.handle(req);
+    }
 
-    return next.handle(request).pipe(
+    return defer(() => {
+      if (!this.auth.hasSession()) return next.handle(req);
+      const epoch = this.auth.getSessionEpoch();
+      const token = this.auth.getToken();
+      if (!token) {
+        return this.renew(epoch).pipe(switchMap(() => this.send(req, next, epoch, true)));
+      }
+      return this.send(req, next, epoch, false);
+    });
+  }
+
+  private send(req: HttpRequest<unknown>, next: HttpHandler, epoch: number, retried: boolean): Observable<HttpEvent<unknown>> {
+    const token = this.auth.getToken();
+    if (!this.auth.isCurrentEpoch(epoch) || !token) {
+      return throwError(() => new Error('La sesión ya no está vigente.'));
+    }
+
+    return next.handle(req.clone({ setHeaders: { Authorization: 'Bearer ' + token } })).pipe(
+      tap(() => {
+        if (!this.auth.isCurrentEpoch(epoch)) throw new Error('Respuesta de una sesión anterior.');
+      }),
       catchError(error => {
-        if (!(error instanceof HttpErrorResponse) || error.status !== 401 || this.isUnauthenticatedEndpoint(req.url) || !this.authService.getToken()) {
+        if (!this.auth.isCurrentEpoch(epoch) || !(error instanceof HttpErrorResponse) || error.status !== 401) {
           return throwError(() => error);
         }
-
-        return this.authService.refreshSession().pipe(
-          switchMap(() => {
-            const refreshedToken = this.authService.getToken();
-            if (!refreshedToken) {
-              return this.closeSession(error);
-            }
-
-            return next.handle(req.clone({ setHeaders: { Authorization: `Bearer ${refreshedToken}` } })).pipe(
-              catchError(retryError => {
-                if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
-                  return this.closeSession(retryError);
-                }
-                return throwError(() => retryError);
-              })
-            );
-          }),
-          catchError(refreshError => this.closeSession(refreshError))
-        );
+        if (retried) {
+          if (this.auth.endSession(epoch)) void this.router.navigateByUrl('/login');
+          return throwError(() => error);
+        }
+        const current = this.auth.getToken();
+        const ready$ = current && current !== token ? of(void 0) : this.renew(epoch);
+        return ready$.pipe(switchMap(() => this.send(req, next, epoch, true)));
       })
     );
   }
 
-  private withAccessToken(req: HttpRequest<unknown>): HttpRequest<unknown> {
-    const token = this.authService.getToken();
-    if (!token || this.isUnauthenticatedEndpoint(req.url)) {
-      return req;
+  private renew(epoch: number): Observable<void> {
+    return this.auth.refreshSession(epoch).pipe(catchError(error => {
+      if (this.auth.needsReauthentication(epoch)) void this.router.navigateByUrl('/login');
+      return throwError(() => error);
+    }));
+  }
+
+  private gatewayPath(raw: string): string | null {
+    try {
+      const gateway = new URL(environment.gatewayBaseUrl, document.baseURI);
+      const target = new URL(raw, document.baseURI);
+      const base = gateway.pathname.replace(/\/$/, '');
+      if (target.origin !== gateway.origin || target.username || target.password ||
+          !target.pathname.startsWith(base + '/api/')) return null;
+      return target.pathname.slice(base.length).replace(/\/$/, '');
+    } catch {
+      return null;
     }
-    return req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
   }
 
-  private isUnauthenticatedEndpoint(url: string): boolean {
-    return url.includes('/api/auth/login')
-      || url.includes('/api/auth/mfa/verify')
-      || url.includes('/api/auth/mfa/resend')
-      || url.includes('/api/auth/refresh');
-  }
-
-  private closeSession(error: unknown): Observable<never> {
-    this.authService.endSession();
-    this.redirectToLogin();
-    return throwError(() => error);
-  }
-
-  private redirectToLogin(): void {
-    if (this.redirectingToLogin) return;
-    this.redirectingToLogin = true;
-    void this.router.navigateByUrl('/login').finally(() => { this.redirectingToLogin = false; });
+  private isPublic(method: string, path: string): boolean {
+    if (method !== 'POST') return false;
+    const publicPaths = ['/login', '/mfa/verify', '/mfa/resend', '/refresh', '/register',
+      '/password/recovery', '/password/reset', '/email/verification', '/email/verification/confirm'];
+    return publicPaths.some(endpoint => path === environment.authApiPath + endpoint);
   }
 }

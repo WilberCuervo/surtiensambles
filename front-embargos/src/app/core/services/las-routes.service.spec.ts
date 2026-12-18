@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 
-import { LasRoutesService } from './las-routes.service';
+import { LastRouteService } from './las-routes.service';
 
-describe('LasRoutesService', () => {
-  let service: LasRoutesService;
+describe('LastRouteService', () => {
+  let service: LastRouteService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(LasRoutesService);
+    service = TestBed.inject(LastRouteService);
   });
 
   it('should be created', () => {

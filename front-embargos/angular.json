@@ -114,6 +114,19 @@
             "scripts": []
           }
         },
+        "test-auth": {
+          "builder": "@angular-devkit/build-angular:karma",
+          "options": {
+            "polyfills": ["zone.js", "zone.js/testing"],
+            "tsConfig": "tsconfig.auth.spec.json",
+            "include": [
+              "src/app/core/services/auth.service.spec.ts",
+              "src/app/core/services/idle.service.service.spec.ts",
+              "src/app/core/services/las-routes.service.spec.ts",
+              "src/app/core/interceptors/auth.interceptor.spec.ts"
+            ]
+          }
+        },
         "test-shell": {
           "builder": "@angular-devkit/build-angular:karma",
           "options": {

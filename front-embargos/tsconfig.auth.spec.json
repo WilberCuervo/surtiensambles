@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/auth-spec",
+    "types": ["jasmine"]
+  },
+  "include": [
+    "src/app/core/services/auth.service.spec.ts",
+    "src/app/core/services/idle.service.service.spec.ts",
+    "src/app/core/services/las-routes.service.spec.ts",
+    "src/app/core/interceptors/auth.interceptor.spec.ts",
+    "src/**/*.d.ts"
+  ]
+}

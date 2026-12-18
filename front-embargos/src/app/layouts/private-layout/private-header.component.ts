@@ -51,9 +51,14 @@ export class PrivateHeaderComponent {
   logout(): void {
     if (this.isLoggingOut) return;
     this.isLoggingOut = true;
+    const epoch = this.authService.getSessionEpoch();
+    const finish = () => {
+      this.isLoggingOut = false;
+      if (this.authService.isCurrentEpoch(epoch + 1)) void this.router.navigateByUrl('/login');
+    };
     this.authService.logout().subscribe({
-      complete: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      complete: finish,
+      error: finish,
     });
   }
 }

@@ -72,8 +72,9 @@ export class IdleService {
     const idleMs = Math.max(remainingMs - safeMarginMs, 0);
 
 
-    this.timerSub = this.timerSub = timer(idleMs).subscribe(() => {
-      this.forceLogout();
+    const epoch = this.auth.getSessionEpoch();
+    this.timerSub = timer(idleMs).subscribe(() => {
+      if (this.auth.isCurrentEpoch(epoch)) this.forceLogout();
     });
   }
 
@@ -81,16 +82,14 @@ export class IdleService {
 
   private forceLogout(): void {
     this.ngZone.run(() => {
+      const epoch = this.auth.getSessionEpoch();
+      const finish = () => {
+        this.stop();
+        if (this.auth.isCurrentEpoch(epoch + 1)) void this.router.navigate(['/']);
+      };
       this.auth.logout().subscribe({
-        complete: () => {
-          this.stop();
-          this.router.navigate(['/']);
-        },
-        error: () => {
-          this.auth.logoutLocal();
-          this.stop();
-          this.router.navigate(['/']);
-        }
+        complete: finish,
+        error: finish
       });
     });
 

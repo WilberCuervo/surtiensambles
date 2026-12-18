@@ -1,13 +1,15 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
-import { IdleServiceService } from './idle.service.service';
+import { IdleService } from './idle.service.service';
 
-describe('IdleServiceService', () => {
-  let service: IdleServiceService;
+describe('IdleService', () => {
+  let service: IdleService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(IdleServiceService);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideRouter([])] });
+    service = TestBed.inject(IdleService);
   });
 
   it('should be created', () => {

@@ -72,3 +72,45 @@ El perfil se consulta mediante `GET /api/users/me` con Bearer y se incorpora al 
 `AuthInterceptor` se registró mediante DI en `app.config.ts`. No adjunta Bearer a login, MFA ni refresh; sí lo conserva para logout y perfil. El encabezado privado muestra `username` del perfil y expone el cierre de sesión. Archivos modificados: `src/app/core/services/auth.service.ts`, `src/app/core/interceptors/auth.interceptor.ts`, `src/app/app.config.ts` y `src/app/layouts/private-layout/private-header.component.ts`.
 
 No se implementaron guards ni autorización por permisos. Los tokens y el perfil de sesión no se persisten en Web Storage, IndexedDB, cookies ni URL. Sigue pendiente validar la integración real y resolver la ruta de `ms-auth` en el perfil Docker del Gateway; no se modificó ninguno de esos componentes.
+
+## 8. Implementación 3.2.2-R — Estabilización de sesiones autenticadas
+
+Fecha de validación: 18 de diciembre de 2026. Línea base protegida en la rama local backup/surtiensambles-baseline-2026-12-17 (03382a5). Desarrollo en feature/frontend-session-stabilization.
+
+### Decisiones implementadas
+
+- AuthInterceptor compara URLs mediante URL, resuelve las relativas con la base real del documento y limita Bearer al origen y subruta API del Gateway configurado. Los endpoints públicos se comparan por método y ruta exacta. Una respuesta de un destino externo jamás inicia refresh.
+- AuthService conserva los tokens en memoria. La generación de sesión delimita las operaciones de login, MFA, perfil, refresh y logout. Una respuesta anterior se descarta y su error no finaliza una sesión posterior.
+- El estado observable distingue anonymous, mfa-pending, authenticated, refreshing, unavailable y expired. Las fechas de expiración proceden de ms-auth. Antes de enviar una operación protegida con access token vencido se coordina la renovación, si es posible.
+- El refresh comparte una sola solicitud por generación mediante RxJS. Se valida que la respuesta conserve el identificador de sesión y rote el refresh token. Un 401 tardío que utilizó un access token anterior puede reintentarse una vez con el token vigente.
+- Logout captura las credenciales de su sesión y revoca mediante el contrato existente. Si el access token expiró, se intenta renovar previamente; si esa renovación es rechazada o indeterminada se elimina el estado local. La solicitud de logout utiliza las credenciales capturadas y queda fuera de la renovación automática para evitar mezclar tokens. El cierre y las redirecciones tardías quedan asociados a su generación.
+- Se corrigieron las referencias de IdleService y sus pruebas, así como las importaciones obsoletas de las pruebas del interceptor y del servicio de última ruta.
+
+### Política de errores
+
+| Situación | Tratamiento |
+| --- | --- |
+| 401 en operación protegida | Renovar o reutilizar el token vigente si ya se rotó; un único reintento. |
+| Segundo 401 | Finalizar únicamente la sesión correspondiente. |
+| 403, 500 o error de conectividad de una operación protegida | Propagar el error conservando la sesión vigente. |
+| Refresh 401 / INVALID_REFRESH_TOKEN | Descartar la sesión y solicitar login. |
+| Refresh con timeout de 20 segundos, desconexión, error ambiguo o respuesta inválida | Estado unavailable, eliminación del par de tokens y reautenticación. |
+
+Un refresh de resultado indeterminado puede haber sido consumido por ms-auth antes de perder la respuesta. Por ello su reutilización queda bloqueada; no se añade idempotencia ni cambios de contrato backend. El logout elimina inmediatamente sus credenciales locales al enviar la revocación; si el servidor no confirma la revocación, esta queda sin verificar.
+
+### Evidencia de validación
+
+| Comando / comprobación | Resultado |
+| --- | --- |
+| npm run build -- --progress=false | Exit 0; bundle inicial 879,61 kB, advertencia de presupuesto de 500 kB. |
+| tsc --noEmit -p tsconfig.app.json | Exit 0. |
+| tsc --noEmit -p tsconfig.auth.spec.json | Exit 0. |
+| ng run angular-login:test-auth --watch=false --browsers=ChromeHeadless --progress=false | Exit 0; 25 casos superados, 0 fallos, 0 omitidos. |
+| tsc --noEmit -p tsconfig.spec.json | Exit 2; siete errores heredados (antes once). |
+| npm test -- --watch=false --browsers=ChromeHeadless --progress=false | Exit 1; bloqueada antes de ejecutar casos por los siete errores heredados. |
+
+La suite test-auth usa Jasmine/Karma y HttpTestingController con el interceptor real. Cubre origen y ruta, URL relativa, endpoints públicos, login y MFA, renovación concurrente y tardía, timeout y resultado ambiguo, expiración, reintentos 403/500/401, logout y respuestas de generaciones anteriores. ChromeHeadless estándar se conectó a Karma mediante ejecución autorizada fuera del sandbox, sin desactivar las protecciones del navegador. No se han eliminado las pruebas generales.
+
+### Limitaciones y continuidad
+
+La suite general conserva dos importaciones heredadas incorrectas y cinco referencias al antiguo environment.apiPrefix. Quedan pendientes la validación end-to-end con Gateway/ms-auth/PostgreSQL, las pruebas PostgreSQL omitidas de la línea base y los fallos históricos de correo/SMTP. La fase estabiliza el frontend y queda validada por su suite específica; la certificación integral del sistema permanece pendiente. Fase 3.2.3 (guards y permisos), offline-first y Gateway G3 requieren sus respectivas autorizaciones.
