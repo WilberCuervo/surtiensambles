@@ -16,6 +16,9 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 
 class JwtDecoderConfigTest {
@@ -43,8 +46,22 @@ class JwtDecoderConfigTest {
 
     @Test
     void rejectsAnExpiredToken() throws Exception {
-        assertThatThrownBy(() -> decoder.decode(rs256Token(keyPair.getPrivate(), Instant.now().minusSeconds(120))).block())
-                .isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> decoder.decode(rs256Token(keyPair.getPrivate(), Instant.now().minusSeconds(1))).block())
+                .isInstanceOf(JwtException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "surtiensambles-auth|wrong-issuer",
+            "surtiensambles-erp|wrong-audience",
+            "\"sub\":\"7\"|\"sub\":\"07\"",
+            "USER_READ|user_read",
+            "\"jti\":\"test-token\"|\"jti\":\"\""
+    })
+    void rejectsInvalidRequiredClaims(String original, String replacement) throws Exception {
+        String payload = payload(Instant.now().plusSeconds(300)).replace(original, replacement);
+        String token = rs256Token(keyPair.getPrivate(), payload);
+        assertThatThrownBy(() -> decoder.decode(token).block()).isInstanceOf(JwtException.class);
     }
 
     @Test
@@ -64,7 +81,11 @@ class JwtDecoderConfigTest {
     }
 
     private String rs256Token(PrivateKey privateKey, Instant expiration) throws Exception {
-        String unsignedToken = encodedHeader("RS256") + "." + encodedPayload(expiration);
+        return rs256Token(privateKey, payload(expiration));
+    }
+
+    private String rs256Token(PrivateKey privateKey, String payload) throws Exception {
+        String unsignedToken = encodedHeader("RS256") + "." + encode(payload);
         Signature signature = Signature.getInstance("SHA256withRSA");
         signature.initSign(privateKey);
         signature.update(unsignedToken.getBytes(StandardCharsets.US_ASCII));
@@ -72,7 +93,7 @@ class JwtDecoderConfigTest {
     }
 
     private String hs256Token(Instant expiration) throws Exception {
-        String unsignedToken = encodedHeader("HS256") + "." + encodedPayload(expiration);
+        String unsignedToken = encodedHeader("HS256") + "." + encode(payload(expiration));
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec("test-only-hmac-key".getBytes(StandardCharsets.US_ASCII), "HmacSHA256"));
         return unsignedToken + "." + Base64.getUrlEncoder().withoutPadding()
@@ -83,11 +104,11 @@ class JwtDecoderConfigTest {
         return encode("{\"alg\":\"" + algorithm + "\",\"typ\":\"JWT\"}");
     }
 
-    private String encodedPayload(Instant expiration) {
+    private String payload(Instant expiration) {
         long now = Instant.now().getEpochSecond();
-        return encode("{\"iss\":\"" + ISSUER + "\",\"aud\":[\"" + AUDIENCE
+        return "{\"iss\":\"" + ISSUER + "\",\"aud\":[\"" + AUDIENCE
                 + "\"],\"sub\":\"7\",\"jti\":\"test-token\",\"iat\":" + now
-                + ",\"exp\":" + expiration.getEpochSecond() + ",\"permissions\":[\"USER_READ\"]}");
+                + ",\"exp\":" + expiration.getEpochSecond() + ",\"permissions\":[\"USER_READ\"]}";
     }
 
     private String encode(String value) {

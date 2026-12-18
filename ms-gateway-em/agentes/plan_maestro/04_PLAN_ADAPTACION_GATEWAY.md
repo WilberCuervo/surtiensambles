@@ -1,6 +1,6 @@
 # Plan de adaptación del API Gateway
 
-**Estado:** G1 COMPLETADA el 2026-11-27; G2–G4 PENDIENTES y requieren autorización explícita.
+**Estado:** G1 y G2 implementadas el 2026-11-27; G3 implementada y validada el 2026-12-18; G4 pendiente.
 
 ## Arquitectura objetivo
 
@@ -63,7 +63,7 @@ El Gateway enruta y aplica controles de borde; no contiene negocio, credenciales
 
 ## Resultado G2 — Integración segura con `ms-auth`
 
-**Estado:** COMPLETADA el 2026-11-27. G3 y G4 siguen pendientes de autorización explícita.
+**Estado:** COMPLETADA el 2026-11-27. G3 se completó el 2026-12-18; G4 permanece pendiente.
 
 - El Gateway valida únicamente JWT RS256 con `JWT_PUBLIC_KEY_BASE64` en formato Base64 de DER X.509, más `JWT_ISSUER` y `JWT_AUDIENCE`. La clave privada continúa fuera del Gateway.
 - La ruta local `ms-auth` conserva el path para `/api/auth/**` y `/api/users/me`; su destino externo es `MS_AUTH_BASE_URL` y, en ausencia de esta variable, el puerto local comprobado de `ms-auth` (8081).
@@ -72,3 +72,15 @@ El Gateway enruta y aplica controles de borde; no contiene negocio, credenciales
 - No se añadió ruta Docker hacia `ms-auth`, no se modificó CORS y no se retiraron rutas legacy; esos puntos siguen en G3 por depender de topología y consumidores confirmados.
 
 La evidencia completa, la matriz de endpoints, pruebas y riesgos se encuentran en `06_IMPLEMENTACION_G2.md`.
+
+## Resultado G3 — Entornos, CORS y despliegue
+
+**Estado:** COMPLETADA y validada el 2026-12-18 en `feature/gateway-g3-integration`.
+
+- Configuración común de rutas de autenticación y RBAC, perfiles local/Docker y red externa configurable de autenticación.
+- CORS aplicado mediante Spring Security, con orígenes explícitos por entorno y credenciales desactivadas.
+- Actuator limitado a health, healthcheck Docker, timeouts configurables y reintentos automáticos del transporte deshabilitados.
+- `mvn clean package` con JDK 25: 19 pruebas satisfactorias, 0 fallos, 0 errores, 0 omitidas.
+- Laboratorio Docker aislado con Gateway, `ms-auth` y PostgreSQL 17: health UP, routing real con login inválido HTTP 400, perfil sin JWT HTTP 401 y preflight exitoso.
+
+Configuración, decisiones, procedimiento reproducible y riesgos en [G3 — Entornos y despliegue](../../docs/G3_ENTORNOS_Y_DESPLIEGUE.md). G4 conserva la validación funcional end-to-end de los flujos de autenticación, sesión, permisos y frontend. La compatibilidad con posibles consumidores externos de rutas heredadas debe verificarse antes de publicar en un entorno compartido.

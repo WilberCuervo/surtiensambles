@@ -6,6 +6,8 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Collection;
+import java.time.Instant;
+import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +18,8 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 
@@ -42,7 +45,8 @@ public class JwtDecoderConfig {
                 .signatureAlgorithm(SignatureAlgorithm.RS256)
                 .build();
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuer),
+                new JwtIssuerValidator(issuer),
+                new JwtTimestampValidator(Duration.ZERO),
                 audienceValidator(audience),
                 requiredClaimsValidator()));
         return decoder;
@@ -64,7 +68,7 @@ public class JwtDecoderConfig {
     }
 
     private static OAuth2TokenValidator<Jwt> audienceValidator(String audience) {
-        return jwt -> jwt.getAudience().contains(audience)
+        return jwt -> jwt.getAudience() != null && jwt.getAudience().contains(audience)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
     }
@@ -72,6 +76,8 @@ public class JwtDecoderConfig {
     private static OAuth2TokenValidator<Jwt> requiredClaimsValidator() {
         return jwt -> isPositiveNumber(jwt.getSubject())
                 && !isBlank(jwt.getId())
+                && jwt.getIssuedAt() != null && !jwt.getIssuedAt().isAfter(Instant.now())
+                && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(Instant.now())
                 && validPermissions(jwt.getClaim("permissions"))
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(INVALID_TOKEN);
@@ -79,7 +85,7 @@ public class JwtDecoderConfig {
 
     private static boolean isPositiveNumber(String value) {
         try {
-            return Long.parseLong(value) > 0;
+            return value != null && value.matches("[1-9][0-9]*") && Long.parseLong(value) > 0;
         } catch (NumberFormatException exception) {
             return false;
         }
@@ -87,7 +93,8 @@ public class JwtDecoderConfig {
 
     private static boolean validPermissions(Object permissions) {
         return permissions instanceof Collection<?> values
-                && values.stream().allMatch(value -> value instanceof String permission && !permission.isBlank());
+                && values.stream().allMatch(value -> value instanceof String permission
+                        && permission.length() <= 100 && permission.matches("[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*"));
     }
 
     private static boolean isBlank(String value) {
