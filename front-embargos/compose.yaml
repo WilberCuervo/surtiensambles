@@ -1,0 +1,12 @@
+services:
+  front-angular:
+    build: .
+    container_name: front-angular
+    ports:
+      - "4200:80"
+    networks:
+      - em-net
+
+networks:
+  em-net:
+    external: true

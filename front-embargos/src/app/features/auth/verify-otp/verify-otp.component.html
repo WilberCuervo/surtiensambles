@@ -1,0 +1,34 @@
+<div class="login-wrapper">
+  <mat-card class="login-card">
+    <div class="login-header">
+      <img src="images/logo.png" alt="logo" class="logo" />
+      <h1>Verificación de seguridad</h1>
+      <p>Ingresa el código de seis dígitos enviado a tu correo.</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="onSubmitOtp()" class="login-form">
+      <mat-form-field appearance="outline" class="full-width">
+        <mat-label>Código de verificación</mat-label>
+        <input matInput formControlName="code" maxlength="6" autocomplete="one-time-code" inputmode="numeric" />
+        <mat-error *ngIf="form.controls.code.invalid && form.controls.code.touched">Ingresa seis dígitos.</mat-error>
+      </mat-form-field>
+
+      <button mat-flat-button color="primary" class="login-button" [disabled]="form.invalid || isLoading()">
+        <ng-container *ngIf="!isLoading(); else loading">Verificar</ng-container>
+      </button>
+
+      <button mat-stroked-button color="primary" type="button" (click)="onResend()" [disabled]="isLoading() || isResending()">
+        {{ isResending() ? 'Solicitando reenvío…' : 'Reenviar código' }}
+      </button>
+
+      <button mat-button type="button" (click)="goBackToLogin()" [disabled]="isLoading() || isResending()">
+        Volver al inicio de sesión
+      </button>
+
+      <ng-template #loading><mat-progress-spinner diameter="20" mode="indeterminate" strokeWidth="3"></mat-progress-spinner></ng-template>
+
+      <div class="error-message" *ngIf="errorMessage" role="alert">{{ errorMessage }}</div>
+      <div class="success-message" *ngIf="successMessage">{{ successMessage }}</div>
+    </form>
+  </mat-card>
+</div>

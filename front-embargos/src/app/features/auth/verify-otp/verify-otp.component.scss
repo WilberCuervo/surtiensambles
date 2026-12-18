@@ -1,0 +1,12 @@
+.button-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.success-message {
+  color: #b9f6ca;
+  margin-top: 1em;
+  text-align: center;
+}

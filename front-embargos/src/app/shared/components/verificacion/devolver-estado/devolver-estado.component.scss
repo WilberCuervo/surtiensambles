@@ -1,0 +1,29 @@
+.contenedor {
+    display:flex; 
+    gap:15px; 
+    align-items: baseline; 
+    flex-wrap:wrap;   
+}
+
+.label-wrapper {   
+    align-items: baseline;
+    height: 56px;
+}
+
+.select-field {
+    width: 220px;
+    align-items: baseline;
+}
+
+.field {
+    flex: 1 1 120px;
+    min-width: 120px;
+}
+
+.field-large {
+    max-width: 280px;
+}
+
+.field-small {
+    max-width: 120px;
+}

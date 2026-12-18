@@ -1,0 +1,18 @@
+<div class="contenedor">
+  <mat-form-field appearance="outline" class="field field-large" hideRequiredMarker>
+    <mat-label>Número Radicado</mat-label>
+    <input matInput [formControl]="radicadoControl"
+      (keypress)="onKeyPress($event)"
+      (paste)="onPaste($event)"
+      (drop)="onDrop($event)"/>
+    </mat-form-field>
+
+  <mat-checkbox class="mat-checkbox" [(ngModel)]="radicadoIncompleto" (ngModelChange)="radicadoIncompletoChange.emit($event)">
+    Radicado incompleto
+  </mat-checkbox>
+
+  <mat-form-field appearance="outline" class="field-small">
+    <mat-label>Label</mat-label>
+    <input matInput [(ngModel)]="label" (ngModelChange)="labelChange.emit($event)" />
+  </mat-form-field>
+</div>

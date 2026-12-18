@@ -1,0 +1,41 @@
+ <mat-card>
+  <h3 style="margin: 0 0 12px 0;">Cargue de Oficios (PDF)</h3>
+
+  <form [formGroup]="form" class="form-grid">
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha del proceso</mat-label>
+      <input matInput 
+      [matDatepicker]="picker" 
+      formControlName="fechaProceso"
+      (dateChange)="onFechaChange($event.value)"
+      />        
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      <mat-error *ngIf="form.get('fechaProceso')?.hasError('required')">
+        La fecha del proceso es obligatoria
+      </mat-error>
+
+    </mat-form-field>
+
+    <button mat-button type="button" color="accent" (click)="LimpiarFecha()" [disabled]="cargando">
+      Limpiar
+    </button>
+  </form>
+</mat-card>
+ 
+ <app-file-uploader
+      [config]="uploaderConfig"
+      [disabled]="form.get('fechaProceso')?.invalid || cargando"
+      (filesChange)="onFiles($event)"
+      (validationErrors)="onErrors($event)">
+    </app-file-uploader>
+
+    <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+      <button mat-raised-button color="primary"
+              (click)="subir()"
+              [disabled]="cargando || files.length === 0 || errors.length > 0">
+        {{ cargando ? 'Subiendo...' : 'Subir PDFs' }}
+      </button>
+
+      <div *ngIf="msg" style="opacity:.85;">{{ msg }}</div>
+    </div>

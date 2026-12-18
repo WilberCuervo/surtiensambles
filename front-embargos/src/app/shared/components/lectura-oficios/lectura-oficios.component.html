@@ -1,0 +1,40 @@
+<mat-card>
+  <h3 style="margin: 0 0 12px 0;">{{ config.title }}</h3>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="form-grid">
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ config.dateLabel || 'Fecha del proceso' }}</mat-label>
+        <input matInput [matDatepicker]="picker" formControlName="fechaProceso" />
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+      </mat-form-field>
+
+      <button mat-flat-button color="primary" type="submit" [disabled]="form.invalid || cargando">
+        {{ cargando ? 'Procesando...' : (config.submitText || 'Leer Oficios') }}
+      </button>
+
+      <button mat-button color="accent" type="button" (click)="limpiarFormulario()" [disabled]="cargando">
+        Limpiar
+      </button>
+
+      <div class="stats">
+        <p><strong>Total Oficios:</strong> {{ totalOficios }}</p>
+        <p><strong>Oficios Procesados:</strong> {{ oficiosProcesados }}</p>
+        <p><strong>Oficios No Procesados:</strong> {{ oficiosNoProcesados }}</p>
+        <p><strong>Tiempo del proceso:</strong> {{ tiempoProceso }}</p>
+      </div>
+
+      <mat-progress-bar
+        [mode]="cargando ? 'indeterminate' : 'determinate'"
+        [value]="progreso">
+      </mat-progress-bar>
+
+      <div *ngIf="errorMsg" style="color:#b00020; margin-top:8px;">
+        {{ errorMsg }}
+      </div>
+
+    </div>
+  </form>
+</mat-card>

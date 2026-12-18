@@ -1,0 +1,414 @@
+/* === Angular Material v19 – Tema oscuro base === */
+@use '@angular/material' as mat;
+
+/* Carga utilidades base de Material (ripples, density, etc.) */
+@include mat.core();
+
+/* Define un tema oscuro con paletas por defecto */
+$enterprise-theme: mat.define-theme((
+  color: (
+    theme-type: dark,           /* ← Oscuro */
+    /* Puedes personalizar paletas:
+    primary: mat.$blue-palette,
+    tertiary: mat.$indigo-palette,
+    */
+  ),
+  density: (scale: 0),
+));
+
+/* Aplica tokens a todo el documento (M3 tokens) */
+:root {
+  @include mat.all-component-themes($enterprise-theme);
+}
+
+/* (Compat) Estilos para componentes que aún necesitan reglas “clásicas” */
+//@include mat.all-component-colors($enterprise-theme);
+
+/* ==========================================================================
+   APP ENTERPRISE THEME – Tokens y look & feel
+   ========================================================================== */
+
+/* Opcional: usa Inter como tipografía corporativa
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'); */
+
+.app-enterprise {
+  /* === Design tokens (CSS variables) === */
+  --clr-bg:            #0f172a;         /* fondo principal */
+  --clr-bg-2:          #1e293b;         /* paneles / sidebar */
+  --clr-surface:       rgba(25, 25, 40, 0.6);
+  --clr-surface-brd:   rgba(255, 255, 255, 0.08);
+  --clr-text:          #e2e8f0;
+  --clr-text-weak:     #b0bec5;
+  --clr-primary:       #3d5afe;
+  --clr-primary-2:     #60a5fa;
+  --clr-accent:        #6ab7ff;
+  --clr-danger:        #ef5350;
+
+  --shadow-1:          0 8px 24px rgba(0, 0, 0, 0.3);
+  --radius-sm:         8px;
+  --radius-md:         12px;
+  --radius-lg:         16px;
+  --sp-1:              .5rem;
+  --sp-2:              1rem;
+  --sp-3:              1.5rem;
+
+  --grad-primary:      linear-gradient(135deg, #1e88e5, #6ab7ff);
+  --grad-primary-2:    linear-gradient(to right, #3d5afe, #651fff);
+  --grad-sidebar:      linear-gradient(to bottom, #0f172a, #1e293b);
+
+  /* Overrides de Material para inputs (texto/labels/bordes) */
+  --mat-form-text:                 #ffffff;
+  --mat-form-placeholder:          #bdbdbd;
+  --mat-form-label:                #bdbdbd;
+  --mat-form-label-focused:        var(--clr-primary);
+  --mat-form-outline:              rgba(255, 255, 255, 0.35);
+  --mat-form-outline-hover:        var(--clr-primary);
+}
+
+/* ==========================================================================
+   Base / tipografía
+   ========================================================================== */
+.app-enterprise, .app-enterprise * { box-sizing: border-box; }
+
+.app-enterprise {
+  min-height: 100vh;
+  background: var(--clr-bg);
+  color: var(--clr-text);
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  line-height: 1.45;
+}
+
+.app-enterprise h1, .app-enterprise h2, .app-enterprise h3 {
+  margin: 0 0 var(--sp-2);
+  font-weight: 600;
+  letter-spacing: .2px;
+  color: var(--clr-text);
+}
+
+.app-enterprise a { color: var(--clr-primary-2); text-decoration: none; }
+.app-enterprise a:hover { text-decoration: underline; }
+
+/* ==========================================================================
+   Header / Toolbar
+   ========================================================================== */
+.app-enterprise mat-toolbar {
+  background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+  color: #e0e6ed;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+  height: 64px;
+  padding: 0 1rem;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+}
+
+.app-enterprise .toolbar-title {
+  font-weight: 600;
+  font-size: 1.25rem;
+  color: #f3f9ff;
+  letter-spacing: .3px;
+  margin-left: .25rem;
+}
+
+.app-enterprise .username {
+  color: #a0aec0;
+  font-weight: 500;
+  margin-right: 1rem;
+  font-size: .95rem;
+}
+
+.app-enterprise .spacer { flex: 1 1 auto; }
+
+.app-enterprise mat-toolbar mat-icon {
+  color: #e0e6ed;
+  transition: transform .2s, color .2s;
+  cursor: pointer;
+}
+.app-enterprise mat-toolbar mat-icon:hover {
+  color: var(--clr-accent);
+  transform: scale(1.2);
+}
+
+/* ==========================================================================
+   Layout – Sidenav y contenido
+   ========================================================================== */
+.app-enterprise .sidenav-container {
+  padding-top: 64px;                       /* espacio para el header sticky */
+  min-height: calc(100vh - 64px);
+  background: var(--clr-bg);
+}
+
+.app-enterprise .sidenav {
+  width: 300px;                             /* ← antes 270px (muy estrecho) */
+  background: var(--grad-sidebar);
+  border-right: 1px solid #334155;
+}
+
+.app-enterprise mat-sidenav-content,
+.app-enterprise .sidenav-content {
+  padding: 16px;
+}
+
+/* ==========================================================================
+   Sidebar (lista, expansiones)
+   ========================================================================== */
+.app-enterprise mat-nav-list {
+  padding: var(--sp-2);
+  background: transparent;
+  color: var(--clr-text);
+  min-height: 100%;
+}
+
+.app-enterprise a.mat-list-item {
+  color: #e2e8f0;
+  border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+.app-enterprise a.mat-list-item:hover {
+  background: rgba(30, 58, 138, 0.28);
+  color: var(--clr-primary-2);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.35);
+}
+.app-enterprise a.mat-list-item.active-link {
+  background: rgba(59,130,246,.18);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(59,130,246,.35);
+}
+
+.app-enterprise mat-expansion-panel.sidebar-expansion {
+  background: var(--clr-bg-2);
+  color: #e2e8f0;
+  border-radius: var(--radius-md);
+  margin-bottom: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 10px rgba(59,130,246,.15);
+  transition: transform .2s, box-shadow .2s;
+}
+.app-enterprise mat-expansion-panel.sidebar-expansion:hover {
+  box-shadow: 0 0 16px rgba(59,130,246,.25);
+}
+.app-enterprise mat-expansion-panel.sidebar-expansion::ng-deep .mat-expansion-panel-header {
+  padding: .75rem 1rem;
+  background: rgba(30,41,59,.5);
+}
+.app-enterprise mat-expansion-panel.sidebar-expansion:hover::ng-deep .mat-expansion-panel-header {
+  background: rgba(96,165,250,.1);
+}
+.app-enterprise mat-expansion-panel .mat-list-item {
+  margin: 0 1rem .35rem;
+  border-radius: 6px;
+  padding: 6px 12px;
+  transition: all .15s ease-in-out;
+}
+.app-enterprise mat-expansion-panel .mat-list-item:hover {
+  background: rgba(147,197,253,.1);
+  color: var(--clr-primary-2);
+}
+.app-enterprise mat-icon { margin-right: 10px; color: var(--clr-primary-2); }
+.app-enterprise mat-panel-title span,
+.app-enterprise a.mat-list-item span { font-size: 15px; font-weight: 500; letter-spacing: .3px; }
+
+/* ==========================================================================
+   Cards / contenedores (pantallas y login)
+   ========================================================================== */
+.app-enterprise mat-card,
+.app-enterprise .login-card {
+  background: var(--clr-surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--clr-surface-brd);
+  box-shadow: var(--shadow-1);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-3);
+  color: var(--clr-text);
+  transition: transform .15s, box-shadow .2s;
+}
+.app-enterprise mat-card:hover,
+.app-enterprise .login-card:hover {
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+
+/* Formularios */
+.app-enterprise .form-wrapper { padding: var(--sp-3); max-width: 720px; margin: auto; }
+.app-enterprise .form-grid { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ==========================================================================
+   Inputs Material – texto blanco, labels y bordes
+   ========================================================================== */
+.app-enterprise mat-form-field .mat-mdc-input-element {
+  color: var(--mat-form-text) !important;
+  caret-color: var(--mat-form-text);
+}
+.app-enterprise mat-form-field .mat-mdc-input-element::placeholder {
+  color: var(--mat-form-placeholder) !important;
+  opacity: 1;
+}
+.app-enterprise mat-form-field .mdc-floating-label {
+  color: var(--mat-form-label) !important;
+}
+.app-enterprise mat-form-field
+  .mat-mdc-text-field-wrapper.mdc-text-field--focused .mdc-floating-label,
+.app-enterprise mat-form-field .mdc-floating-label--float-above {
+  color: var(--mat-form-label-focused) !important;
+}
+.app-enterprise mat-form-field .mdc-notched-outline__leading,
+.app-enterprise mat-form-field .mdc-notched-outline__trailing,
+.app-enterprise mat-form-field .mdc-notched-outline__notch {
+  border-color: var(--mat-form-outline) !important;
+}
+.app-enterprise mat-form-field
+  .mat-mdc-text-field-wrapper.mdc-text-field--focused .mdc-notched-outline__leading,
+.app-enterprise mat-form-field
+  .mat-mdc-text-field-wrapper.mdc-text-field--focused .mdc-notched-outline__trailing,
+.app-enterprise mat-form-field
+  .mat-mdc-text-field-wrapper.mdc-text-field--focused .mdc-notched-outline__notch {
+  border-color: var(--mat-form-outline-hover) !important;
+}
+
+/* Ayudas y errores */
+.app-enterprise .mat-mdc-form-field-subscript-wrapper .mat-mdc-form-field-hint {
+  color: var(--clr-text-weak);
+}
+.app-enterprise .mat-mdc-form-field-subscript-wrapper .mat-mdc-form-field-error {
+  color: var(--clr-danger) !important;
+}
+
+/* ==========================================================================
+   Botones
+   ========================================================================== */
+.app-enterprise button[mat-flat-button],
+.app-enterprise .login-button {
+  background: var(--grad-primary);
+  color: #fff;
+  border-radius: var(--radius-md);
+  padding: .6rem 1.25rem;
+  font-weight: 600;
+  letter-spacing: .2px;
+  text-transform: none;
+  transition: transform .12s, box-shadow .12s, background .2s;
+}
+.app-enterprise button[mat-flat-button]:hover,
+.app-enterprise .login-button:hover {
+  background: linear-gradient(135deg, #1976d2, #42a5f5);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(33,150,243,.25);
+}
+.app-enterprise button[mat-button] { color: var(--clr-primary-2); }
+
+/* ==========================================================================
+   Login (si usas esa pantalla)
+   ========================================================================== */
+.app-enterprise .login-wrapper {
+  min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+}
+.app-enterprise .login-header { text-align: center; margin-bottom: var(--sp-2); }
+.app-enterprise .login-header .logo { width:80px; height:80px; object-fit:contain; margin-bottom:.5rem; }
+.app-enterprise .login-header h1 { margin:0; font-size:1.6rem; }
+.app-enterprise .login-header p { margin-top:.25rem; color:var(--clr-text-weak); font-size:.95rem; }
+.app-enterprise .login-form { display:flex; flex-direction:column; gap:1.1rem; }
+
+/* ==========================================================================
+   Métricas / progreso
+   ========================================================================== */
+.app-enterprise .stats { font-size:1.05rem; color:var(--clr-text-weak); margin-top:1rem; }
+.app-enterprise .stats p { margin:.25rem 0; }
+.app-enterprise mat-progress-bar { margin-top:20px; height:10px; border-radius:8px; }
+.app-enterprise mat-progress-bar ::ng-deep .mat-progress-bar-fill::after {
+  background: linear-gradient(to right, #00c6ff, #0072ff);
+}
+.app-enterprise mat-progress-bar ::ng-deep .mat-progress-bar-buffer {
+  background-color: #1e1e2f;
+}
+
+/* ==========================================================================
+   Overlays (Datepicker, Select, Autocomplete, Menús) – legibilidad en oscuro
+   ========================================================================== */
+.app-enterprise .cdk-overlay-pane .mat-datepicker-content,
+.app-enterprise .cdk-overlay-pane .mat-mdc-select-panel,
+.app-enterprise .cdk-overlay-pane .mat-mdc-autocomplete-panel,
+.app-enterprise .cdk-overlay-pane .mat-mdc-menu-panel {
+  background: var(--clr-bg-2) !important;
+  color: var(--clr-text) !important;
+  border: 1px solid rgba(255,255,255,.08);
+  box-shadow: var(--shadow-1);
+}
+
+/* Datepicker calendario (días/títulos) */
+.app-enterprise .mat-calendar {
+  background: transparent;
+  color: var(--clr-text);
+}
+.app-enterprise .mat-calendar-body-cell-content { color: var(--clr-text); }
+.app-enterprise .mat-calendar-body-selected,
+.app-enterprise .mat-calendar-body-cell-content.mat-calendar-body-selected {
+  background: var(--clr-primary) !important;
+  color: #fff !important;
+}
+.app-enterprise .mat-calendar-body-today:not(.mat-calendar-body-selected) {
+  outline: 2px solid var(--clr-primary-2);
+}
+
+/* ==========================================================================
+   Utilidades / mensajes
+   ========================================================================== */
+.app-enterprise .error-message {
+  color: var(--clr-danger);
+  margin-top: 1em;
+  text-align: center;
+  font-weight: 500;
+}
+.app-enterprise .full-width { width: 100%; }
+
+.enterprise-dialog-panel .mat-mdc-dialog-container {
+  border-radius: 14px !important;
+  overflow: hidden;
+}
+
+.enterprise-dialog-panel .mat-mdc-dialog-surface {
+  border-radius: 14px !important;
+}
+
+/* ======================================================================
+   Surtiensambles: tokens de identidad y base del shell (Fase 2B.1)
+   Los estilos legacy permanecen aislados bajo .app-enterprise.
+   ====================================================================== */
+:root {
+  --st-primary-950: #092f4a;
+  --st-primary-900: #0d3d5b;
+  --st-primary-800: #12516e;
+  --st-primary-700: #176b86;
+  --st-accent-600: #0f8b8d;
+  --st-accent-500: #16a0a2;
+  --st-bg: #f4f7fa;
+  --st-surface: #ffffff;
+  --st-surface-muted: #f8fafc;
+  --st-text: #17202a;
+  --st-text-muted: #627081;
+  --st-border: #dce4eb;
+  --st-success: #168166;
+  --st-warning: #b7791f;
+  --st-danger: #c2414d;
+  --st-font: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  --st-sidebar-width: 268px;
+  --st-sidebar-collapsed: 76px;
+  --st-header-height: 72px;
+  --st-radius-sm: 8px;
+  --st-radius-md: 14px;
+  --st-radius-lg: 20px;
+  --st-shadow-sm: 0 3px 12px rgba(15, 42, 58, .08);
+  --st-shadow-md: 0 12px 32px rgba(9, 47, 74, .20);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--st-bg); color: var(--st-text); font-family: var(--st-font); }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 3px solid #50b5b6; outline-offset: 3px; }
+.app-shell { min-height: 100vh; }
+

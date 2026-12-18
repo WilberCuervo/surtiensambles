@@ -1,0 +1,12 @@
+  <app-header  (menuToggled)="toggleMenu()">
+  </app-header>
+
+<mat-sidenav-container class="sidenav-container">
+  <mat-sidenav #sidenav [(opened)]="isMenuOpen" mode="side" class="sidenav">
+    <app-sidebar></app-sidebar>
+  </mat-sidenav>
+
+  <mat-sidenav-content>    
+    <router-outlet></router-outlet>
+  </mat-sidenav-content>
+</mat-sidenav-container>

@@ -1,0 +1,87 @@
+<mat-card>
+  <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span style="width:8px;height:8px;border-radius:50%;display:inline-block;background:#d32f2f;"></span>
+      <strong style="letter-spacing:1px;">{{ config.title }}</strong>
+    </div>
+
+    <div *ngIf="state" style="font-size:18px; opacity:.8;">
+      Faltan: <strong>{{ state.totalPendientes }}</strong>
+    </div>
+  </div>
+
+  <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+    <button mat-raised-button color="primary" (click)="onIniciar()" [disabled]="loading">
+      {{ config.iniciarText || 'Iniciar' }}
+    </button>
+
+    <button mat-stroked-button (click)="onCambiarOficio()" [disabled]="loading">
+      {{ config.cambiarOficioText || 'Cambiar Oficio' }}
+    </button>
+
+    <div *ngIf="state.nombreArchivo" style="margin-left:auto; font-size:18px;">
+      {{ state.nombreArchivo }}
+    </div>
+  </div>
+
+  <div *ngIf="errorMsg" style="color:#b00020; margin-top:8px;">
+    {{ errorMsg }}
+  </div>
+
+  <div style="margin-top:14px;">
+    <app-pdf-viewer
+      [pdfPath]="state.embRutaPdf">
+    </app-pdf-viewer>
+  </div>
+
+  <div style="margin-top:14px;">
+    <app-devolver-estado
+      [procesos]="procesosDisponibles"
+      [value]="state.devolverEstado || ''"
+      [aceptarText]="config.aceptarText || 'Aceptar'"
+      (valueChange)="onDevolverEstadoChange($event)"
+      (accept)="aceptarDevolverEstado.emit($event)">
+    </app-devolver-estado>
+  </div>
+<mat-divider></mat-divider>
+  <div style="margin-top:14px;">
+    <app-radicado-form
+      [radicado]="state.embNumRadicado || ''"
+      [label]="state.label || ''"
+      [radicadoIncompleto]="state.radicadoIncompleto"
+      (radicadoChange)="onRadicadoChange($event)"
+      (labelChange)="onLabelChange($event)"
+      (radicadoIncompletoChange)="onRadicadoIncompletoChange($event)">
+    </app-radicado-form>
+
+  </div>
+<mat-divider></mat-divider>
+  <div style="margin-top:14px;">
+    <app-entidad-selector
+      [entes]="entesDisponibles"
+      [ente]="state.embNombreEnte || ''"
+      (change)="onEnteChange($event)">
+    </app-entidad-selector>
+  </div>
+<mat-divider></mat-divider>
+  <div style="margin-top:14px;">
+    <app-demandados-table
+      *ngIf="tiposIdDisponibles.length > 0"
+      [state] = "state"
+      [tiposIdDisponibles]="tiposIdDisponibles"
+      [demandados]="state.demandados"
+      (add)="addDemandado.emit($event)"
+      (edit)="editDemandado.emit($event)"
+      (delete)="deleteDemandado.emit($event)">
+    </app-demandados-table>
+  </div>
+  <mat-divider></mat-divider>
+  <button
+    mat-raised-button
+    color="accent"
+    (click)="onValidarDuplicados()"
+    [disabled]="loading">
+    Validar Duplicados
+  </button>
+</mat-card>
+

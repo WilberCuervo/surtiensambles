@@ -1,0 +1,34 @@
+<!-- <h2 mat-dialog-title>{{ data.title || (data.isError ? 'Error' : 'Proceso exitoso') }}</h2>
+
+    <div mat-dialog-content>
+      <p style="margin:0; white-space:pre-line;">{{ data.message }}</p>
+    </div>
+
+    <div mat-dialog-actions align="end">
+      <button mat-raised-button color="primary" mat-dialog-close>Aceptar</button>
+    </div> -->
+
+<div class="dialog-wrapper" [ngClass]="data.isError ? 'error' : 'success'">
+
+  <div class="dialog-header">
+    <mat-icon class="dialog-icon">
+      {{ data.isError ? 'error_outline' : 'check_circle' }}
+    </mat-icon>
+
+    <h2>
+      {{ data.title || (data.isError ? 'Error' : 'Proceso exitoso') }}
+    </h2>
+  </div>
+
+  <div class="dialog-content">
+    <p>{{ data.message }}</p>
+  </div>  
+
+  <div class="dialog-actions">
+    <button mat-raised-button color="primary" mat-dialog-close>
+      Aceptar
+    </button>
+  </div>
+
+</div>
+

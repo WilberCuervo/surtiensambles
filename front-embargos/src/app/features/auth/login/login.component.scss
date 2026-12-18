@@ -1,0 +1,122 @@
+.login-wrapper {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  font-family: 'Roboto', sans-serif;
+}
+
+.login-card {
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 420px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.login-header {
+  text-align: center;
+
+  .logo {
+    width: 90px;
+    margin-bottom: 0.5rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    color: #3d5afe;
+    font-family: 'Orbitron', sans-serif;
+  }
+
+  p {
+    margin-top: 0.25rem;
+    color: #e0e0e0;
+    font-size: 0.95rem;
+  }
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.full-width {
+  width: 100%;
+}
+
+/* Material field appearance override */
+mat-form-field {
+  --mat-mdc-form-field-label-color: #9e9e9e;
+  --mat-mdc-form-field-input-text-color: #ffffff;
+  --mat-mdc-form-field-outline-color: #3d5afe;
+}
+
+.login-button {
+  height: 48px;
+  font-weight: 600;
+  background: linear-gradient(to right, #3d5afe, #651fff);
+  color: white;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  font-family: 'Orbitron', sans-serif;
+}
+
+.login-button:hover {
+  background: linear-gradient(to right, #5c6bc0, #9575cd);
+  transform: scale(1.03);
+}
+
+.error-message {
+  color: #ef5350;
+  margin-top: 1em;
+  text-align: center;
+  font-weight: 500;
+}
+
+/* === Colores para inputs en tema oscuro (Angular Material 19) === */
+.login-card mat-form-field .mat-mdc-input-element {
+  color: #ffffff !important;     /* texto que escribes */
+  caret-color: #ffffff;          /* color del cursor */
+}
+
+.login-card mat-form-field .mat-mdc-input-element::placeholder {
+  color: #bdbdbd !important;     /* placeholder */
+  opacity: 1;
+}
+
+/* Label (cuando no está flotando) */
+.login-card mat-form-field .mdc-floating-label {
+  color: #bdbdbd !important;
+}
+
+/* Label al enfocar / flotando */
+.login-card mat-form-field .mat-mdc-text-field-wrapper.mdc-text-field--focused .mdc-floating-label,
+.login-card mat-form-field .mdc-floating-label--float-above {
+  color: #3d5afe !important;
+}
+
+/* Borde del outlined field (normal y hover/focus) */
+.login-card mat-form-field .mdc-notched-outline__leading,
+.login-card mat-form-field .mdc-notched-outline__trailing,
+.login-card mat-form-field .mdc-notched-outline__notch {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+.login-card mat-form-field .mat-mdc-text-field-wrapper.mdc-text-field--focused
+  .mdc-notched-outline__leading,
+.login-card mat-form-field .mat-mdc-text-field-wrapper.mdc-text-field--focused
+  .mdc-notched-outline__trailing,
+.login-card mat-form-field .mat-mdc-text-field-wrapper.mdc-text-field--focused
+  .mdc-notched-outline__notch {
+  border-color: #3d5afe !important;
+}

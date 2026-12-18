@@ -1,0 +1,17 @@
+  
+  <div class="contenedor">
+    <div class="label-wrapper field field-small">
+      <span style="margin-right: 0.5%;">Devolver estado</span>
+    </div>
+    <mat-form-field appearance="outline" class="select-field">
+      <mat-select [value]="value"
+        (selectionChange)="onSelectChange($event.value)">
+          <mat-option value="">Seleccione</mat-option>
+          <mat-option *ngFor="let e of procesos" [value]="e">{{ e }}</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <button mat-raised-button color="primary" [disabled]="!value" (click)="accept.emit(value)">
+      {{ aceptarText }}
+    </button>
+  </div>

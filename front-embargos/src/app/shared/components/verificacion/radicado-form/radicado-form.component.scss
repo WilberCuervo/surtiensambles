@@ -1,0 +1,26 @@
+.contenedor {
+    display:flex; 
+    gap:85px; 
+    align-items:center; 
+    flex-wrap:wrap;   
+}
+
+.mat-checkbox {
+    display: flex;
+}
+
+.field {
+    
+    flex: 1 1 200px;
+    min-width: 200px;
+}
+
+.field-large {
+   
+    max-width: 280px;
+}
+
+.field-small {
+    max-width: 120px;
+}
+

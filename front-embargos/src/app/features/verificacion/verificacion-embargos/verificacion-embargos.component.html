@@ -1,0 +1,23 @@
+ <app-verificacion-component
+      [config]="config"
+      [state]="state()"
+      [loading]="loading()"
+      [errorMsg]="errorMsg()"
+      [procesosDisponibles]="procesos()"
+      [entesDisponibles]="entes()"
+      [tiposIdDisponibles]="tiposIdentificacion()"
+      (iniciar)="onIniciar()"
+      (cambiarOficio)="onCambiarOficio()"
+      (aceptarDevolverEstado)="onAceptarEstado($event)"
+      (devolverEstadoChange)="onDevolverEstadoChange($event)"
+      (radicadoChange)="onRadicadoChange($event)" 
+      (labelChange)="onLabelChange($event)" 
+      (radicadoIncompletoChange)="onRadicadoIncompletoChange($event)" 
+      (enteChange)="onEnteChange($event)"
+      (addDemandado)="onAddDemandado($event)"
+      (editDemandado)="onEditDemandado($event)"
+      (deleteDemandado)="onDeleteDemandado($event)"
+      (validarDuplicados)="onValidarDuplicados()">
+    </app-verificacion-component>
+
+     

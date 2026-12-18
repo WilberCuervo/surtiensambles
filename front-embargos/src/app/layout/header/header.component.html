@@ -1,0 +1,20 @@
+<mat-toolbar>
+  <button mat-icon-button (click)="toggleMenu()" aria-label="Toggle menu">
+    <mat-icon>menu</mat-icon>
+  </button>
+
+  <span class="toolbar-title">Embargos judiciales</span>
+  <span class="spacer"></span>
+
+  <span class="username">usuario : {{ username }}</span>
+
+  <button mat-icon-button (click)="logout()" aria-label="Cerrar sesión">
+    <mat-icon>logout</mat-icon>
+  </button>
+  <button mat-icon-button aria-label="Favoritos">
+    <mat-icon>favorite</mat-icon>
+  </button>
+  <button mat-icon-button aria-label="Compartir">
+    <mat-icon>share</mat-icon>
+  </button>
+</mat-toolbar>

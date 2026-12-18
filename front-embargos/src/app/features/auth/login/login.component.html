@@ -1,0 +1,31 @@
+<mat-card class="login-card">
+  <div class="login-header">
+    <h1>Iniciar sesión</h1>
+    <p>Ingresa con tu cuenta de Surtiensambles.</p>
+  </div>
+
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" class="login-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Usuario</mat-label>
+      <input matInput formControlName="username" autocomplete="username" maxlength="100" />
+      <mat-error *ngIf="form.controls.username.hasError('required')">El usuario es obligatorio.</mat-error>
+      <mat-error *ngIf="form.controls.username.hasError('maxlength')">El usuario supera la longitud permitida.</mat-error>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Contraseña</mat-label>
+      <input matInput formControlName="password" [type]="hidePassword ? 'password' : 'text'" autocomplete="current-password" />
+      <button mat-icon-button matSuffix type="button" [attr.aria-label]="hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña'" (click)="togglePassword()">
+        <mat-icon>{{ hidePassword ? 'visibility' : 'visibility_off' }}</mat-icon>
+      </button>
+      <mat-error *ngIf="form.controls.password.hasError('required')">La contraseña es obligatoria.</mat-error>
+    </mat-form-field>
+
+    <button mat-flat-button color="primary" class="login-button" [disabled]="isLoading()">
+      <ng-container *ngIf="!isLoading(); else loading">Ingresar</ng-container>
+    </button>
+
+    <ng-template #loading><mat-progress-spinner diameter="20" mode="indeterminate" strokeWidth="3"></mat-progress-spinner></ng-template>
+    <p class="error-message" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+  </form>
+</mat-card>

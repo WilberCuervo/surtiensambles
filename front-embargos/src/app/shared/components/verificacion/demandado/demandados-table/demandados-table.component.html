@@ -1,0 +1,67 @@
+<div class="header">
+  <strong>Demandados</strong>
+
+  <button mat-raised-button color="primary" (click)="onAdd()">
+    Agregar Demandado
+  </button>
+</div>
+
+<table appearance="outline" mat-table [dataSource]="dataSource" class="mat-elevation-z2 full-width">
+
+  <!-- Tipo -->
+  <ng-container matColumnDef="tipo">
+    <th mat-header-cell *matHeaderCellDef>Tipo Identificación</th>
+    <td mat-cell *matCellDef="let d">{{ d.demTipoId }}</td>
+  </ng-container>
+
+  <!-- Identificación -->
+  <ng-container matColumnDef="id">
+    <th mat-header-cell *matHeaderCellDef>Identificación</th>
+    <td mat-cell *matCellDef="let d">{{ d.demNumId }}</td>
+  </ng-container>
+
+  <!-- Nombre -->
+  <ng-container matColumnDef="nombre">
+    <th mat-header-cell *matHeaderCellDef>Nombre</th>
+    <td mat-cell *matCellDef="let d">{{ d.demNombres }}</td>
+  </ng-container>
+
+  <!-- Numero Proceso -->
+  <ng-container matColumnDef="numeroProces">
+    <th mat-header-cell *matHeaderCellDef>Número Proceso</th>
+    <td mat-cell *matCellDef="let d">{{ d.demNroProceso }}</td>
+  </ng-container>
+
+  <!-- Valor Embargo -->
+  <ng-container matColumnDef="valorEmbargo">
+    <th mat-header-cell *matHeaderCellDef>Valor del embargo</th>
+    <td mat-cell *matCellDef="let d">{{ d.demValorEmbargo }}</td>
+  </ng-container>
+
+  <!-- Acciones -->
+  <ng-container matColumnDef="acciones" >
+    <th mat-header-cell *matHeaderCellDef>Acciones</th>
+    <td mat-cell *matCellDef="let d"> <!--class="acciones"-->
+      <div class="acciones">
+      <button mat-stroked-button color="primary" (click)="onEdit(d)">
+        Modificar
+      </button>
+
+      <button mat-stroked-button color="warn" (click)="onDelete(d)">
+        Eliminar
+      </button>
+      </div>
+    </td>
+  </ng-container>
+
+  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+  <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+
+  <!-- Fila cuando no hay datos -->
+  <tr *ngIf="dataSource.data.length === 0">
+    <td colspan="5" class="empty">
+      No hay demandados registrados
+    </td>
+  </tr>
+
+</table>

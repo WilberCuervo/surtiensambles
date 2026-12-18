@@ -1,0 +1,23 @@
+.contenedor {
+    display:flex; 
+    gap:10px; 
+    align-items: baseline; 
+    flex-wrap:wrap;   
+}
+
+.field {
+    flex: 1 1 200px;
+    min-width: 200px;
+}
+
+.label-wrapper {   
+    align-items: baseline;
+    height: 56px;
+}
+
+.input-field {
+    width: 750px;
+    align-items: baseline;
+}
+
+

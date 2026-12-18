@@ -1,0 +1,43 @@
+<!-- Contador de páginas -->
+<div style="font-size:18px; opacity:.8; margin-bottom:6px;">
+  Hojas: {{ totalHojas }} | Hoja Actual: {{ hojaActual }}
+</div>
+
+<!-- Link de descarga -->
+<div style="margin-top:8px; padding: 0 8px;" *ngIf="pdfUrl">
+  <a [href]="pdfUrl" download="documento.pdf">📥 Descargar PDF</a>
+</div>
+
+<!-- Contenedor del PDF -->
+<div style="border:1px solid #ddd; border-radius:6px; overflow:hidden; min-height:420px;">
+  <ng-container *ngIf="pdfUrl; else empty">
+    <!-- Visor real de PDF -->
+    <!-- <ngx-extended-pdf-viewer
+      [src]="pdfUrl"
+      [page]="hojaActual"
+      [enablePrint]="true"
+      [showDownloadButton]="true"
+      style="display:block; width:100%; height:520px;"
+      useBrowserLocale="true"
+      (after-load-complete)="afterLoadComplete($event)">
+    </ngx-extended-pdf-viewer> -->
+
+     <pdf-viewer
+      [src]="pdfUrl"
+      [page]="hojaActual"
+      [render-text]="true"
+      style="display:block; width:100%; height:520px;"
+      (after-load-complete)="afterLoadComplete($event)">
+    </pdf-viewer>
+
+    <!-- Botones para navegar páginas -->
+    <div style="margin-top:8px; display:flex; justify-content:center; gap:8px;">
+      <button mat-stroked-button  color="primary"  (click)="cambiarPagina(-1)" [disabled]="hojaActual <= 1">⬅️ Anterior</button>
+      <button mat-raised-button color="primary"  (click)="cambiarPagina(1)" [disabled]="hojaActual >= totalHojas">➡️ Siguiente</button>
+    </div>
+  </ng-container>
+
+  <ng-template #empty>
+    <div style="padding:18px; opacity:.7;">No hay PDF para mostrar.</div>
+  </ng-template>
+</div>

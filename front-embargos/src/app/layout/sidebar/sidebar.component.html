@@ -1,0 +1,28 @@
+<mat-nav-list>
+  <ng-container *ngFor="let item of filteredMenuItems">
+    <ng-container *ngIf="!item.children; else withChildren">
+      <a mat-list-item [routerLink]="item.path" *ngIf="hasRole(item.roles)">
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <span>{{ item.label }}</span>
+      </a>
+    </ng-container>
+
+    <ng-template #withChildren>
+      <mat-expansion-panel class="sidebar-expansion" [expanded]="false">
+        <mat-expansion-panel-header>
+          <mat-panel-title>
+            <mat-icon>{{ item.icon }}</mat-icon>
+            <span class="ml-2">{{ item.label }}</span>
+          </mat-panel-title>
+        </mat-expansion-panel-header>
+
+        <ng-container *ngFor="let child of item.children">
+          <a mat-list-item [routerLink]="child.path" *ngIf="hasRole(child.roles)">
+            <mat-icon>{{ child.icon }}</mat-icon>
+            <span>{{ child.label }}</span>
+          </a>
+        </ng-container>
+      </mat-expansion-panel>
+    </ng-template>
+  </ng-container>
+</mat-nav-list>

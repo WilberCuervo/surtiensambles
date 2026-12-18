@@ -1,0 +1,18 @@
+<section class="dashboard" aria-labelledby="dashboard-title">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Plataforma empresarial</p>
+      <h2 id="dashboard-title">Bienvenido a Surtiensambles</h2>
+      <p class="intro">Una base organizada para operar, crecer y tomar decisiones con información que el negocio confirme.</p>
+    </div>
+    <div class="hero-mark" aria-hidden="true"><mat-icon>hub</mat-icon></div>
+  </div>
+  <section class="notice" aria-label="Estado de la presentación">
+    <mat-icon aria-hidden="true">info</mat-icon>
+    <div><strong>Espacio de presentación</strong><span>Los indicadores operativos se incorporarán cuando los módulos y sus fuentes de datos estén disponibles.</span></div>
+  </section>
+  <section class="modules" aria-labelledby="modules-title">
+    <div class="section-heading"><div><p class="eyebrow">Áreas del ERP</p><h3 id="modules-title">Preparadas para evolucionar</h3></div><span>Sin datos demostrativos</span></div>
+    <div class="module-grid"><app-module-card *ngFor="let module of modules" [title]="module.title" [description]="module.description" [icon]="module.icon" /></div>
+  </section>
+</section>

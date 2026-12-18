@@ -1,0 +1,21 @@
+<div class="contenedor">
+  <mat-form-field appearance="outline" class="input-field">
+    <mat-label>Ente</mat-label>
+    <input type="text"
+           matInput
+           [formControl]="filtroControl"
+           [matAutocomplete]="auto"
+           #trigger="matAutocompleteTrigger"
+          (keydown.enter)="validarYSeleccionar($event, trigger)"
+           (blur)="onBlur()">
+    <mat-autocomplete #auto="matAutocomplete" (optionSelected)="onSelection($event.option.value)">
+      <mat-option *ngFor="let e of entesFiltrados$ | async" [value]="e">
+        {{ e }}
+      </mat-option>
+    </mat-autocomplete>
+  </mat-form-field>
+  <span *ngIf="invalid()" style="color: red; font-size: 12px;">
+    Debe seleccionar un ente válido de la lista
+  </span>
+
+</div>

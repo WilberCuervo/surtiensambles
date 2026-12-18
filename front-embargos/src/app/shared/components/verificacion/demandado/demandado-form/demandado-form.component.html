@@ -1,0 +1,45 @@
+<h2 mat-dialog-title>
+  {{ isEdit ? 'Editar Demandado' : 'Agregar Demandado' }}
+</h2>
+
+<div mat-dialog-content >
+  <form [formGroup]="form" class="form" style="min-width: 400px; padding-top: 10px;">
+    <mat-form-field appearance="outline">
+      <mat-label>Tipo Identificación</mat-label>
+      <mat-select formControlName="demTipoId">
+        <mat-option *ngFor="let tipo of tiposIdDisponibles" [value]="tipo">
+          {{ tipo }} 
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
+
+
+    <mat-form-field appearance="outline">
+      <mat-label>Identificación</mat-label>
+      <input matInput formControlName="demNumId">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Nombre</mat-label>
+      <input matInput formControlName="demNombres">
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Valor Embargo</mat-label>
+      <input matInput type="number" step="0.01" formControlName="demValorEmbargo">
+    </mat-form-field>
+    
+    <mat-form-field appearance="outline" *ngIf="state.embCtrlCoactivo">
+      <mat-label>Número Proceso</mat-label>
+      <input matInput type="text"  formControlName="demNroProceso">
+    </mat-form-field>
+
+  </form>
+</div>
+
+<div mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancelar()">Cancelar</button>
+  <button mat-raised-button color="primary" (click)="guardar()" [disabled]="form.invalid">
+    {{ isEdit ? 'Actualizar' : 'Agregar' }}
+  </button>
+</div>

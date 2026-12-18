@@ -1,0 +1,50 @@
+<mat-card [style.opacity]="disabled ? '0.6' : '1'">
+  <h3 style="margin: 0 0 12px 0;">{{ config.title || 'Subir archivos' }}</h3>
+
+  <p *ngIf="config.hint" style="opacity:.8; margin: 0 0 12px 0;">
+    {{ config.hint }}
+  </p>
+
+  <input
+    #fileInput
+    type="file"
+    [attr.accept]="config.accept || null"
+    [attr.multiple]="config.multiple ? '' : null"
+    (change)="onFilesSelected($event)"
+    hidden
+  />
+
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+
+    <button 
+    mat-raised-button 
+    color="primary" 
+    (click)="onPickFiles(fileInput)"
+    [disabled]="disabled">
+      {{ config.buttonText || 'Seleccionar archivos' }}
+    </button>
+
+    <button mat-stroked-button (click)="clear()" [disabled]="selectedFiles.length === 0">
+      Limpiar
+    </button>
+  </div>
+
+  <div *ngIf="selectedFiles.length > 0" style="margin-top:12px;">
+    <div style="font-weight:600; margin-bottom:6px;">Archivos seleccionados</div>
+
+    <div *ngFor="let f of selectedFiles; let i = index"
+         style="display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid rgba(0,0,0,.08);">
+      <div style="min-width:0;">
+        <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ f.name }}</div>
+        <div style="font-size:12px; opacity:.7;">{{ (f.size / 1024 / 1024) | number:'1.2-2' }} MB</div>
+      </div>
+
+      <button mat-button color="warn" (click)="removeFile(i)">Quitar</button>
+    </div>
+  </div>
+
+  <div *ngIf="errors.length > 0" style="margin-top:12px; color:#b00020;">
+    <div *ngFor="let e of errors">• {{ e.message }}</div>
+  </div>
+</mat-card>
+
