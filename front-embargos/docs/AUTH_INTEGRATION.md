@@ -2,9 +2,7 @@
 
 ## Base confirmada
 
-La configuración actual de `ms-auth` expone HTTP en el puerto `8081` y el controlador de autenticación tiene prefijo `/api/auth`. Por tanto, el ambiente directo usa `http://localhost:8081/api/auth`.
-
-No se encontró una política CORS en `ms-auth`. Por ello, la integración desde un navegador en un origen Angular distinto no puede considerarse validada hasta que el backend incorpore una lista explícita de orígenes, métodos y encabezados permitidos. Esta implementación no modifica el backend.
+Angular consume `http://localhost:8080/api/auth` a través de Gateway. `ms-auth` escucha en 8081 dentro de la red de servicios y Gateway aplica CORS para los orígenes Angular explícitos. El laboratorio G4 verifica esta arquitectura con servicios reales y PostgreSQL aislado. Consultar [operación y pruebas G4](SECURITY_E2E_G4.md).
 
 ## Contrato consumido por el MVP
 
@@ -15,11 +13,13 @@ No se encontró una política CORS en `ms-auth`. Por ello, la integración desde
 | Reenviar MFA | `POST /mfa/resend` | `challengeId` | `202 No Content` |
 | Renovar | `POST /refresh` | `refreshToken` | `AuthResponse` con par rotado |
 | Cerrar sesión | `POST /logout` | `refreshToken`; Bearer | `204 No Content` |
-| Perfil | `GET /profile` | Bearer | `UsuarioResponse` |
+| Perfil | `GET /api/users/me` (relativa a Gateway) | Bearer | `UsuarioResponse` |
 
 `AuthResponse` contiene `token`, `tokenType`, `expiresAt`, `expiresInSeconds`, `refreshToken`, `refreshExpiresAt`, `sessionId`; durante login MFA también puede contener `challengeId` y `mfaRequired`. Login, MFA y refresh son públicos; logout y profile requieren Bearer. Errores manejables incluyen 400 de validación, 401 de credenciales/token/refresh inválido y 403 de autorización.
 
 MFA está desactivado por defecto en la configuración observada. La pantalla sólo se presenta cuando el servidor señala `mfaRequired` y entrega un `challengeId`; no depende de textos de respuesta.
+
+El layout privado utiliza la misma renovación coordinada que el interceptor y los guards al expirar el access token, mientras exista una sesión renovable. Ante rechazo o resultado de refresh indeterminado solicita nueva autenticación. Los tokens viven en memoria; la recarga completa del navegador exige login posterior. La revocación afecta inmediatamente al refresh token, mientras que un JWT ya emitido conserva la ventana residual hasta `exp`.
 
 ## No incluido aún
 

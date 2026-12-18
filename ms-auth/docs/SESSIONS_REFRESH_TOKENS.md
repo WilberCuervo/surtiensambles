@@ -23,6 +23,10 @@ Refresh runs inside the configured reactive R2DBC transaction. PostgreSQL locks 
 
 Two concurrent requests presenting the same refresh token serialize on its row. Only the first can consume it and receive a replacement. A later presentation observes `CONSUMED`, revokes active tokens and sessions for that family in the same transaction, records a warning with only the family UUID and detection time, and returns the neutral `401 INVALID_REFRESH_TOKEN`. Clients should coordinate refresh so only one request per session is in flight; a retry of the old token after a successful rotation is treated as reuse and revokes the family.
 
+## G4 experimental validation
+
+On 2026-12-18, HTTP requests through the real Gateway and `ms-auth` confirmed that logout, explicit session revocation and refresh-token reuse reject subsequent refresh requests with HTTP 401. Two simultaneous rotations returned one HTTP 200 and one HTTP 401, and the replacement refresh token was then rejected. The already-issued access JWT continued to authorize its signed permissions until expiry. Role assignment and removal changed permissions on the next rotation; an older JWT retained its claims until expiry. The isolated G4 access TTL was 25 seconds (`exp - iat`), and the expiry test returned HTTP 401 after that deadline. Deployment TTL remains externally configured, constrained by the existing 1–900 second policy. Immediate JWT revocation would require a separate architectural decision. See [G4 evidence](../../front-embargos/docs/SECURITY_E2E_G4.md).
+
 ## Endpoints
 
 - `POST /api/auth/refresh` is public because it authenticates by possession of the refresh token. It accepts only `{ "refreshToken": "..." }` and returns a new access/refresh pair.

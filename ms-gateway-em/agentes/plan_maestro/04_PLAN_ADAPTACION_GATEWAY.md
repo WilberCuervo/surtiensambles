@@ -1,6 +1,6 @@
 # Plan de adaptación del API Gateway
 
-**Estado:** G1 y G2 implementadas el 2026-11-27; G3 implementada y validada el 2026-12-18; G4 pendiente.
+**Estado:** G1 y G2 implementadas el 2026-11-27; G3 y G4 implementadas y validadas el 2026-12-18.
 
 ## Arquitectura objetivo
 
@@ -63,7 +63,7 @@ El Gateway enruta y aplica controles de borde; no contiene negocio, credenciales
 
 ## Resultado G2 — Integración segura con `ms-auth`
 
-**Estado:** COMPLETADA el 2026-11-27. G3 se completó el 2026-12-18; G4 permanece pendiente.
+**Estado:** COMPLETADA el 2026-11-27. G3 y G4 se completaron el 2026-12-18.
 
 - El Gateway valida únicamente JWT RS256 con `JWT_PUBLIC_KEY_BASE64` en formato Base64 de DER X.509, más `JWT_ISSUER` y `JWT_AUDIENCE`. La clave privada continúa fuera del Gateway.
 - La ruta local `ms-auth` conserva el path para `/api/auth/**` y `/api/users/me`; su destino externo es `MS_AUTH_BASE_URL` y, en ausencia de esta variable, el puerto local comprobado de `ms-auth` (8081).
@@ -84,3 +84,15 @@ La evidencia completa, la matriz de endpoints, pruebas y riesgos se encuentran e
 - Laboratorio Docker aislado con Gateway, `ms-auth` y PostgreSQL 17: health UP, routing real con login inválido HTTP 400, perfil sin JWT HTTP 401 y preflight exitoso.
 
 Configuración, decisiones, procedimiento reproducible y riesgos en [G3 — Entornos y despliegue](../../docs/G3_ENTORNOS_Y_DESPLIEGUE.md). G4 conserva la validación funcional end-to-end de los flujos de autenticación, sesión, permisos y frontend. La compatibilidad con posibles consumidores externos de rutas heredadas debe verificarse antes de publicar en un entorno compartido.
+
+## Resultado G4 — Integración end-to-end
+
+**Estado:** COMPLETADA para la plataforma base de desarrollo del MVP, el 2026-12-18 en `feature/security-e2e-integration` desde G3 `6b37ef2`.
+
+- Laboratorio Compose aislado con Gateway, `ms-auth`, PostgreSQL 17 y Mailpit; Chrome conecta a Angular 19 en `http://localhost:4200` y Gateway en 8080.
+- Playwright: 9/9 pruebas satisfactorias. Regresión Angular específica: 55/55; `ms-auth`: 106/106; Gateway: 19/19. Builds Angular y Gateway exitosos.
+- Se corrigió el intento de renovación al vencer un access token en el layout privado Angular; ninguna modificación de contratos HTTP.
+- Se comprobó la vigencia residual de los JWT hasta su expiración, así como la revocación y rotación del refresh token. TTL efectivo de laboratorio: 25 segundos.
+- La suite general Angular continúa bloqueada por siete errores históricos; mantiene el presupuesto excedido del bundle. SMTP real, recuperación de contraseña, credenciales históricas, compatibilidad externa de rutas retiradas y política de revocación inmediata siguen pendientes para producción.
+
+Procedimiento, pruebas, limitaciones y dictamen de aceptación en [G4 — Seguridad end-to-end](../../../front-embargos/docs/SECURITY_E2E_G4.md).

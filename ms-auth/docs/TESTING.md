@@ -35,4 +35,8 @@ La última ejecución utilizó una base vacía `auth_r_it_cert_20261218` exclusi
 
 Las causas de los fallos de correo fueron invocación anticipada de auditoría de éxito, mocks sin retorno para dirección desconocida, stubs compartidos no utilizados y excepción SMTP deshabilitado sin normalizar. Se corrigieron sin relajar las expectativas. Se añadió cobertura de ausencia de envío ante persistencia fallida, reenvío MFA fallido, ejecución bloqueante fuera del event loop y contrato de desafío MFA. La preparación de plantillas y llamadas JavaMail ocurre en boundedElastic. La verificación de correo y OTP se ejercitó con el adaptador SMTP real y un proveedor mock.
 
-Brechas pendientes: entrega SMTP a destinatarios reales, adaptador operativo de recuperación de contraseña, pruebas end-to-end con Gateway/frontend, variantes de esquemas históricos, restauración, rotación de claves y carga/rate limiting. No hay reporte de cobertura verificado.
+Brechas pendientes al cierre de AUTH-R: entrega SMTP a destinatarios reales, adaptador operativo de recuperación de contraseña, pruebas end-to-end con Gateway/frontend, variantes de esquemas históricos, restauración, rotación de claves y carga/rate limiting. No hay reporte de cobertura verificado.
+
+## Regresión G4 — 2026-12-18
+
+`node e2e/lab.mjs regression-auth` desde `front-embargos` creó una base dedicada `auth_r_it_g4_<identificador>` en PostgreSQL 17 del laboratorio G4 y ejecutó `mvnw.cmd test` con JDK 21.0.10 y `MSAUTH_PG_IT=true`. Resultado **BUILD SUCCESS**, código 0, 106 pruebas satisfactorias, 0 fallos, 0 errores y 0 omitidas, incluidos los ocho casos PostgreSQL reales. La aplicación del navegador usa una base distinta dentro del mismo proyecto aislado. El procedimiento y evidencia HTTP vía Gateway están en [SECURITY_E2E_G4.md](../../front-embargos/docs/SECURITY_E2E_G4.md).

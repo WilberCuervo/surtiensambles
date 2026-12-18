@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: g4_security
+      POSTGRES_USER: g4_security
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: [CMD, pg_isready, -U, g4_security, -d, g4_security]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:18025:8025"
+  ms-auth:
+    image: eclipse-temurin:21-jre
+    command: [java, -jar, /app.jar]
+    volumes:
+      - ../../ms-auth/target/ms-auth-0.0.1-SNAPSHOT.jar:/app.jar:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: g4_security
+      DB_USER: g4_security
+      DB_PASSWORD: ${DB_PASSWORD:?required}
+      JWT_PRIVATE_KEY_BASE64: ${JWT_PRIVATE_KEY_BASE64:?required}
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:?required}
+      JWT_ISSUER: g4-security
+      JWT_AUDIENCE: g4-erp
+      JWT_ALGORITHM: RS256
+      JWT_ACCESS_TTL_SECONDS: "25"
+      SESSION_ABSOLUTE_TTL_DAYS: "30"
+      SESSION_REFRESH_TOKEN_TTL_DAYS: "7"
+      MAIL_ENABLED: "true"
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      MAIL_STARTTLS: "false"
+      MAIL_SMTP_AUTH: "false"
+      MAIL_FROM: auth@example.test
+      MFA_ENABLED: ${G4_MFA_ENABLED:-false}
+      OTP_PEPPER: ${OTP_PEPPER:?required}
+      MFA_OTP_TTL_SECONDS: "12"
+  gateway:
+    build: ../../ms-gateway-em
+    depends_on:
+      - ms-auth
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MS_AUTH_BASE_URL: http://ms-auth:8081
+      JWT_PUBLIC_KEY_BASE64: ${JWT_PUBLIC_KEY_BASE64:?required}
+      JWT_ISSUER: g4-security
+      JWT_AUDIENCE: g4-erp
+      GATEWAY_ALLOWED_ORIGINS: http://localhost:4200,http://127.0.0.1:4200
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == 'HTTP/1.1 200 '* ]]"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+volumes:
+  postgres-data:

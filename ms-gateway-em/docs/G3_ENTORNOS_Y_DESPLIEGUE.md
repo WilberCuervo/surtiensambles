@@ -35,7 +35,7 @@ Los cambios de G3 retiraron las rutas heredadas del Gateway. La revisión de cie
 | validation | `/api/verificacion/**` |
 | notifications | `/api/notifications/**` |
 
-La búsqueda ampliada de prefijos y constantes encontró referencias internas residuals en `front-embargos/src/app/features/services/{verificacion,process,lao,ca,manager}` y `src/environments/environment*.ts`. Estos servicios dependen de `environment.apiPrefix`, ausente en la configuración actual; el router de la aplicación base no ofrece sus módulos heredados. Se encontraron también controladores y configuración de seguridad de referencia en `ms-security-em`. Los consumidores que aún invoquen estos prefijos recibirán 401 sin autenticación o 404 con JWT válido. La migración de consumidores externos sigue sin verificarse y debe resolverse antes de desplegar en un entorno compartido.
+La búsqueda ampliada de prefijos y constantes encontró referencias internas residuales en `front-embargos/src/app/features/services/{verificacion,process,lao,ca,manager}` y `src/environments/environment*.ts`. Estos servicios dependen de `environment.apiPrefix`, ausente en la configuración actual; el router de la aplicación base no ofrece sus módulos heredados. Se encontraron también controladores y configuración de seguridad de referencia en `ms-security-em`. Los consumidores que aún invoquen estos prefijos recibirán 401 sin autenticación o 404 con JWT válido. La migración de consumidores externos sigue sin verificarse y debe resolverse antes de desplegar en un entorno compartido.
 
 La política CORS reside en `CorsConfig` y se aplica en Spring Security antes de la autenticación. Permite GET, POST, PUT, DELETE y OPTIONS; admite Authorization, Content-Type, Accept, Origin y X-Requested-With. Angular envía Bearer y refresh token según el contrato vigente, sin cookies de sesión, por lo que las credenciales CORS permanecen desactivadas. Los orígenes admitidos se configuran por entorno y se rechazan comodines.
 
@@ -87,3 +87,5 @@ La certificación funcional completa de login, MFA, refresh, logout, RBAC real y
 | Laboratorio Docker con `ms-auth` real y PostgreSQL 17 | HTTP 400 al enviar login inválido, 401 de perfil sin JWT, health UP, preflight con el origen permitido |
 
 La primera ejecución de las nuevas pruebas CORS utilizaba el cliente WebTestClient autoconfigurado y produjo 403 con orígenes permitidos. Se ajustó el procesamiento explícito de la lista de orígenes y se conectó el cliente al puerto Netty real. Las pruebas posteriores y el preflight en Docker pasaron. El perfil Docker se verificó con su configuración efectiva por Compose y resolución por alias `ms-auth` en la red del laboratorio. La base PostgreSQL que ya existía en el entorno de desarrollo se preservó.
+
+La continuación G4 validó la arquitectura completa en Chrome con Angular, Gateway, `ms-auth`, PostgreSQL 17 y Mailpit. Consultar [operación y evidencia G4](../../front-embargos/docs/SECURITY_E2E_G4.md).

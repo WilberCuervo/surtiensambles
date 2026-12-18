@@ -272,6 +272,18 @@ describe('Authentication guards and permission authorization', () => {
     expect(auth.isLoggedInSync()).toBeTrue();
   });
 
+  it('renews an expired access token while the private layout is active', async () => {
+    login([], 1000);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/app/dashboard');
+    await firstValueFrom(auth.state$.pipe(filter(state => state === 'refreshing'), take(1)));
+    backend.expectOne(api + '/refresh').flush(response([]));
+    harness.detectChanges();
+    expect(router.url).toBe('/app/dashboard');
+    expect(auth.isLoggedInSync()).toBeTrue();
+    expect(harness.routeNativeElement?.querySelector('main')?.hidden).toBeFalse();
+  });
+
   it('returns to login after logout and prevents private navigation', async () => {
     login();
     const harness = await RouterTestingHarness.create();

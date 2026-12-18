@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject, OnDestroy } from '@angular/core';
 import { AsyncPipe, NgIf } from '@angular/common';
 import { ActivatedRoute, ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,6 +6,7 @@ import { auditTime, combineLatest, filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { AuthorizationService } from '../../core/services/authorization.service';
 import { authenticationRedirect } from '../../core/navigation/return-url';
+import { resolveNavigationSession } from '../../core/guards/auth.guard';
 import { PrivateHeaderComponent } from './private-header.component';
 import { PrivateSidebarComponent } from './private-sidebar.component';
 
@@ -35,6 +36,7 @@ export class PrivateLayoutComponent implements OnDestroy {
   private readonly authorization = inject(AuthorizationService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accessChanges$ = combineLatest([
     this.auth.state$,
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), startWith(null))
@@ -50,6 +52,10 @@ export class PrivateLayoutComponent implements OnDestroy {
     this.accessChanges$.pipe(auditTime(0), takeUntilDestroyed()).subscribe(([state]) => {
       if (state === 'refreshing' || this.router.getCurrentNavigation()) return;
       if (!this.auth.isLoggedInSync()) {
+        if (state === 'expired' && this.auth.hasSession()) {
+          resolveNavigationSession(this.auth).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+          return;
+        }
         void this.router.navigateByUrl(authenticationRedirect(this.router, this.auth.hasPendingMfa(), this.router.url), { replaceUrl: true });
         return;
       }
