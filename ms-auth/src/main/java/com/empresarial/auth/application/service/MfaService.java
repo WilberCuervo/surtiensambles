@@ -85,16 +85,17 @@ public final class MfaService {
                 .flatMap(user -> {
                     String code=code();
                     return challenges.reserveResend(id,hash(id+":"+code),now,now.plus(ttl),maxResends)
-                            .flatMap(allowed -> allowed ? notifications.sendOtp(user.getEmail(),code)
-                                    .then(audit.record("MFA_OTP_RESENT",userId))
+                            .flatMap(allowed -> allowed ? Mono.defer(() -> notifications.sendOtp(user.getEmail(),code))
+                                    .then(Mono.defer(() -> audit.record("MFA_OTP_RESENT",userId)))
+                                    .onErrorResume(error -> audit.record("MFA_DELIVERY_FAILED",userId).then(Mono.error(error)))
                                     : audit.record("MFA_RESEND_LIMIT",userId));
                 })).then();
     }
     private Mono<UUID> create(Long userId,String email,boolean initial) {
         UUID id=UUID.randomUUID(); String code=code(); Instant now=clock.instant();
         return challenges.create(id,userId,hash(id+":"+code),now,now.plus(ttl))
-                .then(notifications.sendOtp(email,code))
-                .then(audit.record(initial ? "MFA_REQUESTED" : "MFA_OTP_SENT",userId)).thenReturn(id)
+                .then(Mono.defer(() -> notifications.sendOtp(email,code)))
+                .then(Mono.defer(() -> audit.record(initial ? "MFA_REQUESTED" : "MFA_OTP_SENT",userId))).thenReturn(id)
                 .onErrorResume(error -> audit.record("MFA_DELIVERY_FAILED",userId).then(Mono.error(error)));
     }
     private Mono<AuthenticationResult> issue(Long userId) {

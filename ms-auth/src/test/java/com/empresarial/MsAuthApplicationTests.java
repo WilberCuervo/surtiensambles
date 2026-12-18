@@ -81,6 +81,20 @@ class MsAuthApplicationTests {
 
     @Test void contextLoads() { }
 
+    @Test void mfaLoginChallengeDoesNotIssueSessionTokens() {
+        UUID challenge = UUID.randomUUID();
+        when(authenticateUser.authenticate("mfa-user", "example-password"))
+                .thenReturn(Mono.just(com.empresarial.auth.application.model.AuthenticationResult.challenge(challenge)));
+        webTestClient.post().uri("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"username\":\"mfa-user\",\"password\":\"example-password\"}")
+                .exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.mfaRequired").isEqualTo(true)
+                .jsonPath("$.challengeId").isEqualTo(challenge.toString())
+                .jsonPath("$.token").doesNotExist()
+                .jsonPath("$.refreshToken").doesNotExist()
+                .jsonPath("$.sessionId").doesNotExist();
+    }
+
     @Test
     void malformedBearerAndInvalidRegistrationAreRejectedAtHttpBoundary() {
         webTestClient.get().uri("/api/auth/profile")

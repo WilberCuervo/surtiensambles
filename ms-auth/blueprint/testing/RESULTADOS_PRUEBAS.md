@@ -1,4 +1,4 @@
-﻿# Resultados del laboratorio de `ms-auth`
+# Resultados del laboratorio de `ms-auth`
 
 ## Estado inicial real
 
@@ -74,7 +74,7 @@ La ejecución automatizada no alteró fuentes ni configuraciones. Se observó la
 
 Completa una fila solo después de ejecutar la solicitud y comprobar el resultado. No incluyas tokens, passwords, OTP, claves ni valores de hash.
 
-## Defectos y bloqueos que no se corrigieron
+## Defectos y bloqueos históricos (línea base anterior a AUTH-R)
 
 1. Las fallas actuales de `VerifyEmailUseCaseTest` y `SmtpNotificationAdapterTest` están documentadas arriba; se dejaron intactas para conservar la línea base y no ocultar defectos.
 2. La cuenta nueva queda `PENDING_VERIFICATION`. Mail deshabilitado/no capturable impide completar el onboarding por API y por tanto bloquea login real sin canal o activación controlada del usuario de laboratorio.
@@ -85,4 +85,6 @@ Completa una fila solo después de ejecutar la solicitud y comprobar el resultad
 7. Las pruebas automatizadas compilan y ejecutan, pero la suite falla por los cuatro resultados de test indicados; no se afirma éxito global.
 8. Hay deriva en documentos existentes: `AUTHENTICATION_AND_AUTHORIZATION.md` afirma que solo registro/login son públicos, mientras `SecurityConfig` permite también refresh, recovery/reset, email verification y MFA; `FUNCTIONALITIES.md`/`DATABASE.md` solo listan V1–V5 aunque V6 existe, y el estado de account lockout está desactualizado. Este laboratorio sigue el código y deja pendiente alinear esas páginas temáticas.
 
+## AUTH-R — 2026-12-18
 
+Línea base reproducida: 96 pruebas, 89 satisfactorias, 2 fallos, 2 errores, 3 omitidas. Se corrigieron las causas de verificación de correo y SMTP, se explicitó la inserción R2DBC para identificadores de sesión y digest asignados y se añadió cobertura HTTP/R2DBC de persistencia y concurrencia sobre un PostgreSQL 17 aislado en WSL. Flyway aplicó V1–V6 sobre una base vacía. El resultado final de Maven Wrapper `clean test` fue BUILD SUCCESS (exit 0): 106 pruebas satisfactorias, 0 fallos, 0 errores, 0 omitidas. Los ocho casos PostgreSQL se ejecutaron realmente. Se utilizó JavaMailSender mock para todos los envíos de la integración. La entrega de correo real, el canal real de recuperación y la integración con Gateway/frontend permanecen pendientes. El registro de comandos, códigos de salida y resultados actuales se encuentra en [docs/TESTING.md](../../docs/TESTING.md).

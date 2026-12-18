@@ -101,6 +101,28 @@ class MfaServiceTest {
         verify(notifications).sendOtp(eq("u@example.test"),argThat(code->code.matches("[0-9]{6}")));
     }
 
+    @Test void failedChallengePersistenceDoesNotSendOtpOrAuditSuccess() {
+        when(users.findById(17L)).thenReturn(Mono.just(Usuario.reconstitute(17L,"user","u@example.test",AccountStatus.ACTIVE,NOW,NOW,NOW)));
+        when(challenges.create(any(UUID.class),eq(17L),anyString(),eq(NOW),eq(NOW.plusSeconds(300))))
+                .thenReturn(Mono.error(new IllegalStateException("storage unavailable")));
+        when(audit.record("MFA_DELIVERY_FAILED",17L)).thenReturn(Mono.empty());
+        StepVerifier.create(service.start(17L)).expectError(IllegalStateException.class).verify();
+        verifyNoInteractions(notifications);
+        verify(audit,never()).record("MFA_REQUESTED",17L);
+    }
+
+    @Test void failedResendIsAuditedWithoutRecordingSuccess() {
+        UUID id=UUID.randomUUID();
+        when(challenges.findActiveUserId(id,NOW)).thenReturn(Mono.just(17L));
+        when(users.findById(17L)).thenReturn(Mono.just(Usuario.reconstitute(17L,"user","u@example.test",AccountStatus.ACTIVE,NOW,NOW,NOW)));
+        when(credentials.findByUserId(17L)).thenReturn(Mono.just(Credential.reconstitute(17L,"bcrypt",CredentialStatus.ACTIVE,NOW,NOW,NOW)));
+        when(challenges.reserveResend(eq(id),anyString(),eq(NOW),eq(NOW.plusSeconds(300)),eq(3))).thenReturn(Mono.just(true));
+        when(notifications.sendOtp(eq("u@example.test"),anyString())).thenReturn(Mono.error(new IllegalStateException("provider unavailable")));
+        when(audit.record("MFA_DELIVERY_FAILED",17L)).thenReturn(Mono.empty());
+        StepVerifier.create(service.resend(id)).expectError(IllegalStateException.class).verify();
+        verify(audit,never()).record("MFA_OTP_RESENT",17L);
+    }
+
     @Test void resendLimitDoesNotDeliverAnotherOtp() {
         UUID id=UUID.randomUUID();
         when(challenges.findActiveUserId(id,NOW)).thenReturn(Mono.just(17L));

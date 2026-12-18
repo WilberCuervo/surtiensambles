@@ -38,8 +38,8 @@ public final class VerifyEmailUseCase {
                 .flatMap(user -> {
                     String token=crypto.generate();
                     return tokens.create(crypto.hash(token), user.getId(), now, now.plus(ttl))
-                            .then(notifications.sendEmailVerification(user.getEmail(), token))
-                            .then(audit.record("EMAIL_VERIFICATION_REQUESTED", user.getId()))
+                            .then(Mono.defer(() -> notifications.sendEmailVerification(user.getEmail(), token)))
+                            .then(Mono.defer(() -> audit.record("EMAIL_VERIFICATION_REQUESTED", user.getId())))
                             .onErrorResume(e -> audit.record("EMAIL_VERIFICATION_DELIVERY_FAILED", user.getId()));
                 }).then();
     }

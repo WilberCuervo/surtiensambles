@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.stereotype.Repository;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.empresarial.auth.application.port.out.RefreshTokenRepository;
@@ -19,10 +20,12 @@ public class RefreshTokenRepositoryAdapter implements RefreshTokenRepository {
     private static final Logger LOGGER = LoggerFactory.getLogger(RefreshTokenRepositoryAdapter.class);
     private final RefreshTokenReactiveRepository repository;
     private final AuthSessionReactiveRepository sessions;
-    public RefreshTokenRepositoryAdapter(RefreshTokenReactiveRepository repository, AuthSessionReactiveRepository sessions) {
-        this.repository = repository; this.sessions = sessions;
+    private final R2dbcEntityTemplate template;
+    public RefreshTokenRepositoryAdapter(RefreshTokenReactiveRepository repository, AuthSessionReactiveRepository sessions,
+            R2dbcEntityTemplate template) {
+        this.repository = repository; this.sessions = sessions; this.template = template;
     }
-    @Override public Mono<RefreshTokenRecord> save(RefreshTokenRecord token) { return repository.save(toEntity(token)).map(this::toDomain); }
+    @Override public Mono<RefreshTokenRecord> save(RefreshTokenRecord token) { return template.insert(toEntity(token)).map(this::toDomain); }
     @Override public Mono<RefreshTokenRecord> findByHashForUpdate(String hash) { return repository.findByHashForUpdate(hash).map(this::toDomain); }
     @Override public Mono<Integer> consume(String hash, String replacementHash, Instant now) { return repository.consume(hash, replacementHash, now); }
     @Override public Mono<Integer> revokeBySession(UUID sessionId, Instant now) { return repository.revokeBySession(sessionId, now); }

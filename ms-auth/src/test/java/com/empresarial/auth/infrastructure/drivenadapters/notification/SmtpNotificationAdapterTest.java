@@ -43,9 +43,30 @@ class SmtpNotificationAdapterTest {
 
     @Test void slowProviderTimesOutAndErrorIsNormalized() {
         JavaMailSender sender=mock(JavaMailSender.class);
-        doAnswer(invocation -> { Thread.sleep(100); return null; }).when(sender).send(any(SimpleMailMessage.class));
+        var release = new java.util.concurrent.CountDownLatch(1);
+        doAnswer(invocation -> {
+            try { release.await(5, java.util.concurrent.TimeUnit.SECONDS); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            return null;
+        }).when(sender).send(any(SimpleMailMessage.class));
         SmtpNotificationAdapter adapter=new SmtpNotificationAdapter(sender,"auth@example.test","",true,Duration.ofMillis(10));
-        StepVerifier.create(adapter.sendOtp("recipient@example.test","999999"))
-                .expectError(NotificationDeliveryException.class).verify();
+        try {
+            StepVerifier.create(adapter.sendOtp("recipient@example.test","999999"))
+                    .expectError(NotificationDeliveryException.class).verify(Duration.ofSeconds(5));
+        } finally { release.countDown(); }
+    }
+
+    @Test void providerIsLazyAndRunsOutsideTheNonBlockingEventLoop() {
+        JavaMailSender sender=mock(JavaMailSender.class);
+        var blockingWorker = new java.util.concurrent.atomic.AtomicBoolean();
+        doAnswer(invocation -> {
+            blockingWorker.set(!reactor.core.scheduler.Schedulers.isInNonBlockingThread());
+            return null;
+        }).when(sender).send(any(SimpleMailMessage.class));
+        SmtpNotificationAdapter adapter=new SmtpNotificationAdapter(sender,"auth@example.test","",true,Duration.ofSeconds(1));
+        var delivery = adapter.sendOtp("recipient@example.test","123456");
+        verifyNoInteractions(sender);
+        StepVerifier.create(delivery.subscribeOn(reactor.core.scheduler.Schedulers.parallel())).verifyComplete();
+        assertTrue(blockingWorker.get());
     }
 }

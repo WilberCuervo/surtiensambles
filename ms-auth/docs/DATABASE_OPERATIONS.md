@@ -134,11 +134,18 @@ This procedure was documented but not executed against the current database in t
 - Migration 4 was reviewed statically for PostgreSQL syntax, primary/foreign keys, unique token-digest identity, expiry, consumption and indexes.
 - The application configuration was inspected for R2DBC and Flyway JDBC settings.
 
-### Not verified in this environment
+### Historical environment limitations (before AUTH-R)
 
 - Docker is unavailable on `PATH` here. Therefore `docker compose ps`, Compose validation, `pg_isready`, `psql`, volume inspection and live PostgreSQL/Flyway execution could not be run. No database migration success is claimed.
 - The `.env` file was not read or printed. Actual runtime values and the running database/container state could not be confirmed.
 - A production database, restore drill, concurrent token-consumption behavior against PostgreSQL, and backup recovery were not tested.
+
+### AUTH-R validation (2026-12-18)
+
+- WSL Ubuntu exposed Docker and the cached PostgreSQL 17 image. The existing local `postgres_auth` container and its volume/database were preserved. A separate disposable container `surtiensambles-auth-r-it-20261218` was created on loopback port 55432 with independently generated test credentials. The final run used the empty database `auth_r_it_cert_20261218`; never reuse an existing business database for these tests.
+- Flyway applied all six migrations to the empty database, without baseline-on-migrate. The other integration tests applied V1–V6 and V5 in dedicated generated schemas. JDBC was used for migrations and the existing SQL lock test; the HTTP integration exercise used actual R2DBC repositories, `TransactionalOperator` and `R2dbcEntityTemplate` inserts.
+- The concurrent refresh test observed a 200 and a 401, with the original token consumed and its replacement/session revoked. Another session of the same user and another user's session remained active. A duplicate digest insertion forced rollback, leaving the original refresh row active with no consumption or replacement timestamp/link. All eight PostgreSQL integration cases passed.
+- Compose syntax was checked with dummy environment variables only; the business Compose stack was not started. The deployment and recovery limitations below still apply. See [TESTING.md](TESTING.md) for the command and output record.
 
 ### Production prerequisites
 

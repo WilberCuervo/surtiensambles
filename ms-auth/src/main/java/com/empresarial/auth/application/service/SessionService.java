@@ -2,6 +2,7 @@ package com.empresarial.auth.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -65,7 +66,8 @@ public final class SessionService implements SessionUseCase {
     @Override
     public Mono<SessionTokenResult> createForLogin(Long userId, List<String> permissionCodes) {
         return transactions.inTransaction(Mono.defer(() -> {
-            Instant now = clock.instant();
+            // PostgreSQL stores timestamptz with microsecond precision. Return the same expiration on login and refresh.
+            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
             UUID sessionId = UUID.randomUUID();
             UUID familyId = UUID.randomUUID();
             Instant sessionExpires = now.plusSeconds(absoluteTtlDays * 86_400L);

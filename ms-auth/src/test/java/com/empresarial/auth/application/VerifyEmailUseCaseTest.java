@@ -27,12 +27,12 @@ class VerifyEmailUseCaseTest {
     private VerifyEmailUseCase useCase;
     @BeforeEach void setup() {
         useCase=new VerifyEmailUseCase(users,tokens,crypto,notifications,audit,transactions,Clock.fixed(NOW,ZoneOffset.UTC),Duration.ofHours(24));
-        when(transactions.inTransaction(any())).thenAnswer(i->i.getArgument(0));
-        when(audit.record(anyString(),any())).thenReturn(Mono.empty());
     }
 
     @Test void knownAndUnknownRequestBothCompleteWithoutReturningIdentity() {
         when(users.findByEmail("known@example.test")).thenReturn(Mono.just(user(1L,AccountStatus.PENDING_VERIFICATION,null)));
+        when(users.findByEmail("unknown@example.test")).thenReturn(Mono.empty());
+        when(audit.record("EMAIL_VERIFICATION_REQUESTED",1L)).thenReturn(Mono.empty());
         when(crypto.generate()).thenReturn("raw-verification-token-which-is-long-enough");
         when(crypto.hash("raw-verification-token-which-is-long-enough")).thenReturn("persisted-hash");
         when(tokens.create("persisted-hash",1L,NOW,NOW.plus(Duration.ofHours(24)))).thenReturn(Mono.empty());
@@ -45,6 +45,8 @@ class VerifyEmailUseCaseTest {
     }
 
     @Test void validTokenActivatesPendingUserAndTokenHashIsUsedForConsumption() {
+        when(transactions.inTransaction(any())).thenAnswer(i->i.getArgument(0));
+        when(audit.record("EMAIL_VERIFICATION_CONFIRMED",9L)).thenReturn(Mono.empty());
         Usuario pending=user(9L,AccountStatus.PENDING_VERIFICATION,null);
         when(crypto.hash("raw-verification-token-which-is-long-enough")).thenReturn("token-digest");
         when(tokens.consumeValid("token-digest",NOW)).thenReturn(Mono.just(9L));
@@ -56,6 +58,7 @@ class VerifyEmailUseCaseTest {
     }
 
     @Test void invalidExpiredOrPreviouslyConsumedTokenReturnsFalse() {
+        when(transactions.inTransaction(any())).thenAnswer(i->i.getArgument(0));
         when(crypto.hash("a-valid-length-verification-token-value")).thenReturn("digest");
         when(tokens.consumeValid("digest",NOW)).thenReturn(Mono.empty());
         StepVerifier.create(useCase.confirm("a-valid-length-verification-token-value")).expectNext(false).verifyComplete();
@@ -64,6 +67,8 @@ class VerifyEmailUseCaseTest {
     }
 
     @Test void disabledAndDeletedUsersAreNeverReactivated() {
+        when(transactions.inTransaction(any())).thenAnswer(i->i.getArgument(0));
+        when(audit.record("EMAIL_VERIFICATION_CONFIRMED",4L)).thenReturn(Mono.empty());
         for (AccountStatus status : new AccountStatus[] {AccountStatus.DISABLED,AccountStatus.DELETED}) {
             Usuario current=user(4L,status,null);
             when(tokens.consumeValid(eq("digest-"+status),eq(NOW))).thenReturn(Mono.just(4L));
@@ -77,6 +82,7 @@ class VerifyEmailUseCaseTest {
     }
 
     @Test void failedDeliveryIsAuditedAndDoesNotExposeOrReturnTheToken() {
+        when(audit.record("EMAIL_VERIFICATION_DELIVERY_FAILED",1L)).thenReturn(Mono.empty());
         when(users.findByEmail("known@example.test")).thenReturn(Mono.just(user(1L,AccountStatus.PENDING_VERIFICATION,null)));
         when(crypto.generate()).thenReturn("raw-verification-token-which-is-long-enough");
         when(crypto.hash(anyString())).thenReturn("persisted-hash");
@@ -85,6 +91,17 @@ class VerifyEmailUseCaseTest {
         StepVerifier.create(useCase.request("known@example.test")).verifyComplete();
         verify(audit).record("EMAIL_VERIFICATION_DELIVERY_FAILED",1L);
         verify(audit,never()).record("EMAIL_VERIFICATION_REQUESTED",1L);
+    }
+
+    @Test void failedPersistenceNeverAttemptsNotificationOrRecordsSuccess() {
+        when(users.findByEmail("known@example.test")).thenReturn(Mono.just(user(1L,AccountStatus.PENDING_VERIFICATION,null)));
+        when(crypto.generate()).thenReturn("raw-verification-token-which-is-long-enough");
+        when(crypto.hash(anyString())).thenReturn("persisted-hash");
+        when(tokens.create(anyString(),eq(1L),eq(NOW),any())).thenReturn(Mono.error(new IllegalStateException("storage unavailable")));
+        when(audit.record("EMAIL_VERIFICATION_DELIVERY_FAILED",1L)).thenReturn(Mono.empty());
+        StepVerifier.create(useCase.request("known@example.test")).verifyComplete();
+        verifyNoInteractions(notifications);
+        verify(audit, never()).record("EMAIL_VERIFICATION_REQUESTED",1L);
     }
 
     private static Usuario user(Long id,AccountStatus status,Instant verified) {

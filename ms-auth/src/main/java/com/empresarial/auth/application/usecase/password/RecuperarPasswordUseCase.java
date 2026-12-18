@@ -55,7 +55,7 @@ public final class RecuperarPasswordUseCase implements PasswordRecoveryUseCase {
         String token = tokenCrypto.generate();
         Instant now = clock.instant();
         return transactions.inTransaction(resetTokens.save(tokenCrypto.hash(token), userId, now, now.plus(TOKEN_TTL)))
-                .then(notifications.send(email, token).onErrorResume(error -> Mono.empty()));
+                .then(Mono.defer(() -> notifications.send(email, token)).onErrorResume(error -> Mono.empty()));
     }
 
     @Override
