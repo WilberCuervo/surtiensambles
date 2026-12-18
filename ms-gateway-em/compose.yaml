@@ -1,0 +1,20 @@
+services:
+  ms-gateway-em:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ms-gateway-em
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      JWT_KEY: ${JWT_KEY}
+      JAVA_OPTS: ""
+    volumes:      
+      - /Configuracion:/Configuracion
+    networks:
+      - em-net
+
+networks:
+  em-net:
+    external: true

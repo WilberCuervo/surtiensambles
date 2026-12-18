@@ -1,0 +1,91 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ms-gateway
+  cloud:
+    gateway:
+      # Evita que se repitan los headers CORS cuando hay filtros en cadena
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Expose-Headers RETAIN_UNIQUE
+
+      # CORS global del Gateway (reactivo / WebFlux)
+      globalcors:
+        # En versiones de Spring Cloud Gateway previas puede requerirse esta bandera:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:4200"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            # Si prefieres solo las necesarias: Authorization, Content-Type, etc.
+            allowedHeaders:
+              - Authorization
+              - Content-Type
+              - X-Requested-With
+              - Accept
+              - Origin
+            allowCredentials: true
+            maxAge: 3600
+
+      # Rutas del gateway
+      routes:
+        - id: reader
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/process-document-auto/**,/api/pawsl/**,/api/clasificacion/**,/api/train/**,/api/process-document-manual/**
+
+        - id: extractor
+          uri: http://localhost:8061
+          predicates:
+            - Path=/api/oficio-extractor/**
+
+        - id: process
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/process/**
+
+        - id: managers
+          uri: http://localhost:8070
+          predicates:
+            - Path=/api/catalogos/**,/api/parametros/**,/api/catalogosTipoCuenta/**,/api/catalogosTipoProceso/**
+
+        - id: orquestador
+          uri: http://localhost:8093
+          predicates:
+            - Path=/api/flowdocuments/**,/api/traindocumentsflow/**
+
+        - id: seguridad
+          uri: http://localhost:8091
+          predicates:
+            - Path=/v1/**
+
+        - id: validation
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/verificacion/**
+
+        - id: notifications
+          uri: http://localhost:8050
+          predicates:
+            - Path=/api/notifications/**
+
+        - id: ms-auth
+          uri: "${MS_AUTH_BASE_URL:http://localhost:8081}"
+          predicates:
+            - Path=/api/auth/**,/api/users/me
+
+logging:
+  level:
+    org.springframework.cloud.gateway: TRACE
+
+jwt:
+  public-key: ${JWT_PUBLIC_KEY_BASE64}
+  issuer: ${JWT_ISSUER}
+  audience: ${JWT_AUDIENCE}
