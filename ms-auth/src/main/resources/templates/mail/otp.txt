@@ -1,0 +1,3 @@
+Your sign-in verification code is {{code}}.
+
+It expires shortly. If you did not request this, ignore this email.

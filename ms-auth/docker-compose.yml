@@ -5,9 +5,9 @@ services:
     container_name: postgres_auth
     restart: always
     environment: 
-      POSTGRES_DB: authdb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${DB_NAME:-authdb}
+      POSTGRES_USER: "${DB_USER:?DB_USER must be set}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set}"
     ports:
       - "5432:5432"
     volumes:
@@ -22,11 +22,20 @@ services:
     ports:
       - "8081:8081"
     environment:
+      SPRING_PROFILES_ACTIVE: docker
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: authdb
-      DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_NAME: ${DB_NAME:-authdb}
+      DB_USER: "${DB_USER:?DB_USER must be set}"
+      DB_PASSWORD: "${DB_PASSWORD:?DB_PASSWORD must be set}"
+      JWT_ISSUER: "${JWT_ISSUER:?JWT_ISSUER must be set}"
+      JWT_AUDIENCE: "${JWT_AUDIENCE:?JWT_AUDIENCE must be set}"
+      JWT_ALGORITHM: "${JWT_ALGORITHM:?JWT_ALGORITHM must be set to RS256}"
+      JWT_ACCESS_TTL_SECONDS: "${JWT_ACCESS_TTL_SECONDS:?JWT_ACCESS_TTL_SECONDS must be set (1-900)}"
+      JWT_PRIVATE_KEY_BASE64: "${JWT_PRIVATE_KEY_BASE64:?JWT_PRIVATE_KEY_BASE64 must be set}"
+      JWT_PUBLIC_KEY_BASE64: "${JWT_PUBLIC_KEY_BASE64:?JWT_PUBLIC_KEY_BASE64 must be set}"
+      SESSION_ABSOLUTE_TTL_DAYS: "${SESSION_ABSOLUTE_TTL_DAYS:?SESSION_ABSOLUTE_TTL_DAYS must be set (1-365)}"
+      SESSION_REFRESH_TOKEN_TTL_DAYS: "${SESSION_REFRESH_TOKEN_TTL_DAYS:?SESSION_REFRESH_TOKEN_TTL_DAYS must be set (1-SESSION_ABSOLUTE_TTL_DAYS)}"
 
 volumes:
   postgres_data:

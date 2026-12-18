@@ -1,0 +1,13 @@
+target/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+__pycache__/
+.pytest_cache/
+.idea/
+*.tmp

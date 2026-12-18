@@ -3,7 +3,7 @@ package com.empresarial.auth.infrastructure.drivenadapters.postgres.adapter;
 import org.springframework.stereotype.Repository;
 
 import com.empresarial.auth.domain.model.UsuarioRol;
-import com.empresarial.auth.domain.model.gateways.UsuarioRolRepository;
+import com.empresarial.auth.application.port.out.UsuarioRolRepository;
 import com.empresarial.auth.infrastructure.drivenadapters.postgres.mapper.UsuarioRolMapper;
 import com.empresarial.auth.infrastructure.drivenadapters.postgres.repository.UsuarioRolReactiveRepository;
 

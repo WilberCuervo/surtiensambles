@@ -3,9 +3,11 @@ package com.empresarial.auth.infrastructure.drivenadapters.postgres.adapter;
 import org.springframework.stereotype.Repository;
 
 import com.empresarial.auth.domain.model.Rol;
-import com.empresarial.auth.domain.model.gateways.RolRepository;
+import com.empresarial.auth.application.port.out.RolRepository;
 import com.empresarial.auth.infrastructure.drivenadapters.postgres.mapper.RolMapper;
 import com.empresarial.auth.infrastructure.drivenadapters.postgres.repository.RolReactiveRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import com.empresarial.auth.domain.exception.RbacErrors;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -23,10 +25,9 @@ public class RolRepositoryAdapter implements RolRepository {
 	}
 
 	@Override
-	public Mono<Rol> findByNombre(String nombre) {
-		
+	public Mono<Rol> findByCode(String code) {
 		return rolReactiveRepository
-				.findByNombre(nombre)
+				.findByCode(code)
 				.map(rolMapper::toDomain);
 				
 	}
@@ -35,7 +36,8 @@ public class RolRepositoryAdapter implements RolRepository {
 	public Mono<Rol> save(Rol rol) {
 		return rolReactiveRepository
 				.save(rolMapper.toEntity(rol))
-				.map(rolMapper::toDomain);
+				.map(rolMapper::toDomain)
+				.onErrorMap(DataIntegrityViolationException.class, e -> RbacErrors.duplicate("ROLE"));
 	}
 
 	@Override

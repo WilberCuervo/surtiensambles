@@ -21,4 +21,6 @@ public class ApiError {
 
     private String path;
 
+    private String correlationId;
+
 }

@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    {"id": "java-maven-build", "status": "NOT_RUN", "command": ["mvn", "verify"], "reason": "Manual invocation required; runtime never starts project builds."},
+    {"id": "hexagonal-architecture", "status": "NOT_RUN", "command": [], "reason": "Add a project-specific architecture test or review adapter."},
+    {"id": "security-review", "status": "NOT_RUN", "command": [], "reason": "Requires a real security agent/operator review and evidence."},
+    {"id": "acceptance-tests", "status": "NOT_RUN", "command": [], "reason": "Requires approved project-specific acceptance tests."}
+  ]
+}

@@ -1,0 +1,2187 @@
+{
+    "info":  {
+                 "_postman_id":  "9fd602cf-3899-4bb4-8c55-14ee69c5b116",
+                 "name":  "ms-auth — Laboratorio local",
+                 "description":  "Pruebas manuales ordenadas por fase. Requiere entorno local aislado. No ejecuta automáticamente migraciones ni crea privilegios iniciales. Las solicitudes RBAC positivas necesitan un accessToken de operador provisionado por procedimiento DBA controlado. El endpoint DELETE /api/users/me se omite por ser destructivo; no correr en cuentas/datos compartidos.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "00 - Preparación",
+                     "item":  [
+                                  {
+                                      "name":  "00.1 Health Actuator protegido (sin token)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/actuator/health",
+                                                      "description":  "Propósito: confirmar que la petición llega a la cadena de seguridad; el endpoint Actuator está expuesto pero SecurityConfig protege cualquier ruta no listada como pública.\nPrerrequisitos: aplicación arrancada.\nResultado esperado: HTTP 401 sin Bearer. Después de obtener un JWT, ejecutar 03.7 para validar el health real.\nEvidencia: revisar logs de arranque. Esta solicitud no prueba que el estado de PostgreSQL sea UP."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401 sin token (SecurityConfig)\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "01 - Persistencia y validación",
+                     "item":  [
+                                  {
+                                      "name":  "01.1 Registro inválido (username vacío)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/register",
+                                                      "description":  "Propósito: validar Bean Validation en registro\nPrerrequisitos: ninguno\nResultado esperado: HTTP 400 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"\",\n  \"email\": \"lab-user@example.test\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "01.2 Registrar usuario de laboratorio",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/register",
+                                                      "description":  "Propósito: crear identidad de prueba y guardar id de respuesta\nPrerrequisitos: base de datos aislada; configurar testPassword localmente\nResultado esperado: HTTP 201 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                                                                                    "if (pm.response.code === 201) { const body = pm.response.json(); if (body.id !== undefined) pm.environment.set(\"registeredUserId\", String(body.id)); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "01.3 Registro duplicado",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/register",
+                                                      "description":  "Propósito: validar unicidad de username/email\nPrerrequisitos: ejecutar 01.2 primero\nResultado esperado: HTTP 409 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "02 - Usuario, roles y permisos",
+                     "item":  [
+                                  {
+                                      "name":  "02.0 Login de operador local",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Prerrequisito de las operaciones RBAC. Usa únicamente una cuenta administradora de laboratorio provisionada mediante procedimiento DBA controlado. Guarda el access token en adminAccessToken, separado del usuario de prueba.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{adminUsername}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.environment.unset(\"adminAccessToken\");"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200 operador autenticado\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { const body=pm.response.json(); if (body.token) pm.environment.set(\"adminAccessToken\",body.token); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.1 Perfil propio sin token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/me",
+                                                      "description":  "Propósito: comprobar autenticación obligatoria\nPrerrequisitos: ninguno\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.4 Crear rol (operador autorizado)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles",
+                                                      "description":  "Propósito: crear rol con ROLE_MANAGE\nPrerrequisitos: accessToken debe pertenecer a operador con ROLE_MANAGE\nResultado esperado: HTTP 201 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"code\": \"{{roleCode}}\",\n  \"nombre\": \"Rol laboratorio\",\n  \"descripcion\": \"Dato de prueba\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                                                                                    "if (pm.response.code === 201) { const body = pm.response.json(); if (body.id !== undefined) pm.environment.set(\"roleId\", String(body.id)); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.5 Listar roles",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles",
+                                                      "description":  "Propósito: leer catálogo de roles\nPrerrequisitos: token con ROLE_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.6 Leer rol por id",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}",
+                                                      "description":  "Propósito: consultar rol creado\nPrerrequisitos: ejecutar 02.4; ROLE_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.7 Leer rol por código",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/code/{{roleCode}}",
+                                                      "description":  "Propósito: consultar rol por código normalizado\nPrerrequisitos: ROLE_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.8 Actualizar rol",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}",
+                                                      "description":  "Propósito: actualizar atributos sin cambiar el código estable\nPrerrequisitos: ejecutar 02.4; ROLE_MANAGE\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"Rol laboratorio actualizado\",\n  \"descripcion\": \"Actualizado\",\n  \"activo\": true\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.9 Crear permiso",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions",
+                                                      "description":  "Propósito: crear permiso RBAC\nPrerrequisitos: PERMISSION_MANAGE\nResultado esperado: HTTP 201 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"code\": \"{{permissionCode}}\",\n  \"nombre\": \"Lectura laboratorio\",\n  \"descripcion\": \"Permiso de prueba\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                                                                                    "if (pm.response.code === 201) { const body = pm.response.json(); if (body.id !== undefined) pm.environment.set(\"permissionId\", String(body.id)); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.10 Listar permisos",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions",
+                                                      "description":  "Propósito: listar permisos\nPrerrequisitos: PERMISSION_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.11 Leer permiso por id",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions/{{permissionId}}",
+                                                      "description":  "Propósito: leer permiso creado\nPrerrequisitos: ejecutar 02.9; PERMISSION_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.10 Actualizar permiso",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions/{{permissionId}}",
+                                                      "description":  "Actualiza atributos del permiso de laboratorio; requiere PERMISSION_MANAGE y permiso activo.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"Lectura laboratorio actualizada\",\n  \"descripcion\": \"Actualizado\",\n  \"activo\": true\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.12 Leer permiso por código",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions/code/{{permissionCode}}",
+                                                      "description":  "Propósito: consultar permiso por código\nPrerrequisitos: PERMISSION_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.13 Asociar permiso al rol",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}/permissions/{{permissionId}}",
+                                                      "description":  "Propósito: crear relación rol-permiso\nPrerrequisitos: ejecutar 02.4 y 02.9; PERMISSION_MANAGE\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.14 Consultar permisos del rol",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}/permissions",
+                                                      "description":  "Propósito: leer permisos asociados\nPrerrequisitos: relación creada; PERMISSION_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.15 Asignar rol al usuario",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/{{registeredUserId}}/roles/{{roleId}}",
+                                                      "description":  "Propósito: asignar rol al usuario de prueba\nPrerrequisitos: usuario activo; rol activo; USER_ROLE_MANAGE\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.16 Consultar roles del usuario",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/{{registeredUserId}}/roles",
+                                                      "description":  "Propósito: consultar roles efectivos\nPrerrequisitos: ejecutar 02.15; USER_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.17 Consultar permisos efectivos",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/{{registeredUserId}}/permissions",
+                                                      "description":  "Propósito: leer permisos efectivos agregados\nPrerrequisitos: ejecutar 02.13 y 02.15; USER_READ\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.18 Revocar rol del usuario",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/{{registeredUserId}}/roles/{{roleId}}",
+                                                      "description":  "Propósito: revocar vínculo de rol (no elimina usuario/rol)\nPrerrequisitos: ejecutar 02.15; USER_ROLE_MANAGE\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.19 Revocar permiso del rol",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}/permissions/{{permissionId}}",
+                                                      "description":  "Propósito: revocar vínculo permiso-rol\nPrerrequisitos: ejecutar 02.13; PERMISSION_MANAGE\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.20 Desactivar rol de laboratorio",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles/{{roleId}}",
+                                                      "description":  "Propósito: desactivación lógica del rol de prueba\nPrerrequisitos: ROLE_MANAGE; solo rol de laboratorio\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "02.21 Desactivar permiso de laboratorio",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions/{{permissionId}}",
+                                                      "description":  "Propósito: desactivación lógica del permiso de prueba\nPrerrequisitos: PERMISSION_MANAGE; solo permiso de laboratorio\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminAccessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "03 - Autenticación y JWT",
+                     "item":  [
+                                  {
+                                      "name":  "03.1 Login con password incorrecto",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Propósito: comprobar respuesta uniforme de credenciales inválidas\nPrerrequisitos: usuario creado y activo/verificado\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{invalidPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.2 Login válido",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Propósito: emitir JWT y refresh; guardar campos declarados por AuthResponse\nPrerrequisitos: usuario activo/verificado; MFA deshabilitado o preparado\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\"); pm.environment.unset(\"previousRefreshToken\");"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.3 Perfil sin token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/profile",
+                                                      "description":  "Propósito: comprobar rechazo de ruta protegida\nPrerrequisitos: ninguno\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.4 Perfil con token malformado",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/profile",
+                                                      "description":  "Propósito: rechazar bearer malformado\nPrerrequisitos: agregar manualmente Authorization: Bearer no.es.jwt en Postman\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.5 Perfil con JWT válido",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/profile",
+                                                      "description":  "Propósito: leer perfil por subject del token\nPrerrequisitos: token válido\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.6 Intento de elevar permisos con header",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "X-Permissions",
+                                                                         "value":  "ROLE_READ"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles",
+                                                      "description":  "Propósito: comprobar que X-Permissions del cliente no concede permisos\nPrerrequisitos: token válido sin ROLE_READ; agregar X-Permissions: ROLE_READ\nResultado esperado: HTTP 403 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.7 Health Actuator autenticado (ejecutar tras login)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/actuator/health",
+                                                      "description":  "Propósito: consultar health autenticado; SecurityConfig exige Bearer en Actuator.\nPrerrequisitos: ejecutar después de login; JWT válido guardado en accessToken y aplicación/DB iniciadas.\nResultado esperado: HTTP 200 y estado UP.\nEvidencia: inspeccionar response sin incluir token.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200 autenticado\", function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\"Health UP\", function () { pm.expect(pm.response.json().status).to.eql(\"UP\"); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.8 Leer perfil de usuario de prueba",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/me",
+                                                      "description":  "Propósito: leer identidad usando subject del JWT\nPrerrequisitos: usuario activo/verificado; ejecutar login válido\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "03.9 Actualizar perfil propio de usuario de prueba",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/me",
+                                                      "description":  "Propósito: actualizar username/email propios\nPrerrequisitos: token válido; valores únicos y válidos\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{updatedUsername}}\",\n  \"email\": \"{{updatedEmail}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { if (pm.environment.get(\"updatedUsername\")) pm.environment.set(\"testUsername\", pm.environment.get(\"updatedUsername\")); if (pm.environment.get(\"updatedEmail\")) pm.environment.set(\"testEmail\", pm.environment.get(\"updatedEmail\")); }",
+                                                                                    "if (pm.response.code === 200) { if (pm.environment.get(\"updatedUsername\")) pm.environment.set(\"testUsername\", pm.environment.get(\"updatedUsername\")); if (pm.environment.get(\"updatedEmail\")) pm.environment.set(\"testEmail\", pm.environment.get(\"updatedEmail\")); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "04 - Sesiones y refresh",
+                     "item":  [
+                                  {
+                                      "name":  "04.1 Listar sesiones",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/sessions",
+                                                      "description":  "Propósito: consultar sesiones del usuario autenticado\nPrerrequisitos: token válido\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.2 Renovar refresh token",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/refresh",
+                                                      "description":  "Propósito: rotar refresh token y guardar el reemplazo\nPrerrequisitos: login válido; ejecutar una sola vez antes de replay\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "const current = pm.environment.get(\"refreshToken\"); if (current) pm.environment.set(\"previousRefreshToken\", current);"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { const body = pm.response.json(); if (body.refreshToken) pm.environment.set(\"refreshToken\", body.refreshToken); if (body.token) pm.environment.set(\"accessToken\", body.token); if (body.sessionId) pm.environment.set(\"sessionId\", body.sessionId); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.3 Reutilizar refresh anterior (debe fallar)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/refresh",
+                                                      "description":  "Propósito: detectar reutilización y revocar la familia según política implementada\nPrerrequisitos: ejecutar 04.2, que copia automáticamente el refresh anterior a previousRefreshToken antes de renovarlo\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"refreshToken\": \"{{previousRefreshToken}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.4 Revocar sesión propia",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/sessions/{{sessionId}}",
+                                                      "description":  "Propósito: revocar sesión identificada por UUID\nPrerrequisitos: sesión vigente; token válido\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.5 Logout global de usuario de prueba",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/logout-all",
+                                                      "description":  "Propósito: revocar todas las sesiones del usuario actual\nPrerrequisitos: token válido; solo cuenta de laboratorio\nResultado esperado: HTTP 204 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.6 Login nuevo antes de logout",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Prerrequisito para probar logout en una sesión independiente de la familia ya revocada. Requiere usuario activo/verificado.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\");"
+                                                                                ]
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200 login\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { const b=pm.response.json(); if(b.token)pm.environment.set(\"accessToken\",b.token); if(b.refreshToken)pm.environment.set(\"refreshToken\",b.refreshToken); if(b.sessionId)pm.environment.set(\"sessionId\",b.sessionId); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.7 Logout de sesión actual",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/logout",
+                                                      "description":  "Prerrequisitos: ejecutar 04.6; envía el refresh token propio y requiere el access JWT. Esperado 204. La revocación no invalida de inmediato el access JWT.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "04.8 Refresh después de logout debe fallar",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/refresh",
+                                                      "description":  "Reutiliza el refresh revocado en 04.7; esperado 401 INVALID_REFRESH_TOKEN.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                                                                                    "pm.expect(pm.response.json().code).to.eql(\"INVALID_REFRESH_TOKEN\");"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "05 - Contraseñas, correo y MFA",
+                     "item":  [
+                                  {
+                                      "name":  "05.1 Solicitar recuperación (email desconocido)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/password/recovery",
+                                                      "description":  "Propósito: comprobar respuesta neutral sin enumeración\nPrerrequisitos: ninguno\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"email\": \"unknown-lab@example.test\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { pm.response.to.have.jsonBody(\"message\"); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.2 Solicitar recuperación (email de prueba)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/password/recovery",
+                                                      "description":  "Propósito: comprobar respuesta neutral; entrega de reset aún no operativa\nPrerrequisitos: usuario verificado; adapter de reset no disponible; el caso de uso suprime el error de entrega\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"email\": \"{{testEmail}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { pm.response.to.have.jsonBody(\"message\"); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.3 Reset con token inválido",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/password/reset",
+                                                      "description":  "Propósito: rechazar token/password inválidos\nPrerrequisitos: ninguno\nResultado esperado: HTTP 400 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"token\": \"invalid-lab-token\",\n  \"newPassword\": \"{{newTestPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.4 Solicitar verificación email",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/email/verification",
+                                                      "description":  "Propósito: solicitar verificación; la respuesta no prueba entrega de correo\nPrerrequisitos: usuario no verificado; mail configurado para recibir enlace/token\nResultado esperado: HTTP 202 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"email\": \"{{testEmail}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 202\", function () { pm.response.to.have.status(202); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.5 Confirmar token de correo inválido",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/email/verification/confirm",
+                                                      "description":  "Propósito: comprobar rechazo funcional sin filtración; respuesta verified false\nPrerrequisitos: ninguno\nResultado esperado: HTTP 200 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"token\": \"invalid-token\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                                                                                    "if (pm.response.code === 200) { pm.response.to.have.jsonBody(\"verified\"); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.6 Verificar MFA con challenge inexistente",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/mfa/verify",
+                                                      "description":  "Propósito: rechazar challenge/código inválidos\nPrerrequisitos: MFA configurado para pruebas; sin challenge se espera fallo genérico\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"challengeId\": \"00000000-0000-0000-0000-000000000001\",\n  \"code\": \"000000\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.7 Reenviar OTP a challenge inexistente",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/mfa/resend",
+                                                      "description":  "Propósito: observar respuesta actual para challenge inexistente\nPrerrequisitos: MFA habilitado para probar entrega real\nResultado esperado: HTTP 202 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"challengeId\": \"00000000-0000-0000-0000-000000000001\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 202\", function () { pm.response.to.have.status(202); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "05.8 Cambiar password del usuario de prueba",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/password/change",
+                                                      "description":  "Propósito: cambio autenticado de password del usuario de laboratorio.\nPrerrequisitos: ejecutar al final, después de Fase 4; usuario propio, token válido, testPassword actual y newTestPassword que cumpla la política (12+ caracteres y hasta 72 bytes UTF-8).\nResultado esperado: HTTP 204; sesiones/refresh del usuario quedan revocados.\nEvidencia: consultar status de credential y sesiones; el JWT actual puede seguir válido hasta exp.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"currentPassword\": \"{{testPassword}}\",\n  \"newPassword\": \"{{newTestPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 204\", function () { pm.response.to.have.status(204); });",
+                                                                                    "if (pm.response.code === 204 \u0026\u0026 pm.environment.get(\"newTestPassword\")) pm.environment.set(\"testPassword\",pm.environment.get(\"newTestPassword\"));"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "06 - Seguridad negativa",
+                     "item":  [
+                                  {
+                                      "name":  "06.1 CRUD roles sin token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles",
+                                                      "description":  "Propósito: comprobar que la ruta autenticada exige JWT\nPrerrequisitos: ninguno\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.2 CRUD roles con JWT sin permisos",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/roles",
+                                                      "description":  "Propósito: comprobar control method-level RBAC\nPrerrequisitos: JWT válido sin ROLE_READ\nResultado esperado: HTTP 403 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.3 Permisos sin token",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/permissions",
+                                                      "description":  "Propósito: comprobar autenticación obligatoria\nPrerrequisitos: ninguno\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.4 Acceso a datos de otro usuario por path",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/users/999999/roles",
+                                                      "description":  "Propósito: comprobar que requiere USER_READ; el path no acredita identidad\nPrerrequisitos: JWT válido sin USER_READ\nResultado esperado: HTTP 403 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{accessToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.5 Cambiar password sin token",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/password/change",
+                                                      "description":  "Propósito: proteger operación de cambio\nPrerrequisitos: ninguno\nResultado esperado: HTTP 401 según el controller/handler observado.\nEvidencia: revisar logs de ms-auth por tipo de evento y correlación; para operaciones persistentes usar las consultas SELECT de MANUAL_PRUEBAS_LOCALES.md. No compartir tokens ni hashes.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"currentPassword\": \"old\",\n  \"newPassword\": \"new\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.6 Intento fallido para lockout (repetir max attempts)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Propósito: comprobar AccountProtectionService con una identidad activa de laboratorio.\nPrerrequisitos: ejecutar al final, solo con usuario descartable ACTIVE/verificado; repetir manualmente AUTH_MAX_FAILED_ATTEMPTS veces (default 5). Puede bloquear la cuenta por AUTH_LOCK_DURATION_SECONDS (default 900).\nResultado esperado: cada intento 401 INVALID_CREDENTIALS; tras el umbral, login correcto también 401.\nEvidencia: consultar auth_account_protection para failed_attempts/locked_until; nunca compartir password ni logs con body.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{invalidPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401 uniforme\", function () { pm.response.to.have.status(401); });",
+                                                                                    "if (pm.response.code === 401) { pm.response.to.have.jsonBody(\"code\", \"INVALID_CREDENTIALS\"); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "06.7 Login correcto mientras sigue bloqueado",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Accept",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  "{{baseUrl}}/api/auth/login",
+                                                      "description":  "Propósito: comprobar que una cuenta bloqueada no autentica aun con password correcto.\nPrerrequisitos: ejecutar después de repetir 06.6 hasta el máximo configurado; usuario dedicado, no el administrador.\nResultado esperado: HTTP 401 INVALID_CREDENTIALS hasta transcurrir lock duration.\nEvidencia: confirmar locked_until en la tabla de protección; no expongas password.",
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"HTTP 401 uniforme\", function () { pm.response.to.have.status(401); });",
+                                                                                    "if (pm.response.code === 401) { pm.response.to.have.jsonBody(\"code\", \"INVALID_CREDENTIALS\"); }"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 }
+             ]
+}

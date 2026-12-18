@@ -9,7 +9,5 @@ import com.empresarial.auth.infrastructure.drivenadapters.postgres.entity.RolEnt
 import reactor.core.publisher.Mono;
 @Repository
 public interface RolReactiveRepository extends ReactiveCrudRepository<RolEntity, Long> {
-  	 
-
-	Mono<RolEntity> findByNombre(String nombre);
+    Mono<RolEntity> findByCode(String code);
 }

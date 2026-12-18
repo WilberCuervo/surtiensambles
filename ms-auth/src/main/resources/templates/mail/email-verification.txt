@@ -1,0 +1,4 @@
+Verify your email address using the following link or token:
+{{verification}}
+
+If you did not create this account, ignore this email.

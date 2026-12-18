@@ -1,0 +1,25 @@
+{
+  "serviceName": "location-catalog",
+  "domain": "Operational location catalog",
+  "description": "Maintains a catalog of locations used by internal business processes.",
+  "responsibilities": ["Create and query location records", "Maintain location lifecycle state"],
+  "features": [
+    {"id": "F-001", "name": "Location registration", "description": "Register a location with a unique business code."},
+    {"id": "F-002", "name": "Location query", "description": "Retrieve location records by identifier or code."}
+  ],
+  "entities": [
+    {"name": "Location", "description": "A named operational location.", "fields": ["id", "code", "name", "status"]}
+  ],
+  "apiContracts": [
+    {"method": "POST", "path": "/api/locations", "purpose": "Create a location", "authentication": "to-be-defined", "request": "LocationCreateRequest", "response": "LocationResponse"},
+    {"method": "GET", "path": "/api/locations/{id}", "purpose": "Retrieve a location", "authentication": "to-be-defined", "response": "LocationResponse"}
+  ],
+  "integrations": [],
+  "securityRequirements": ["Define access policy before exposing endpoints", "Do not log sensitive business data"],
+  "persistence": {"engine": "postgresql", "reactive": true, "migrationStrategy": "Versioned Flyway migrations, subject to architecture approval."},
+  "technicalConstraints": ["Java 21", "Keep business domain independent from framework and persistence models"],
+  "acceptanceCriteria": [
+    {"id": "AC-001", "description": "A location can be created using the approved request contract."},
+    {"id": "AC-002", "description": "Invalid input produces a documented client error."}
+  ]
+}

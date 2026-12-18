@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Execution state",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["runId", "workspace", "createdAt", "updatedAt", "tasks", "validations", "events"],
+  "properties": {
+    "runId": {"type": "string"}, "workspace": {"type": "string"},
+    "createdAt": {"type": "string", "format": "date-time"}, "updatedAt": {"type": "string", "format": "date-time"},
+    "tasks": {"type": "object", "additionalProperties": {"$ref": "#/$defs/taskState"}},
+    "validations": {"type": "array", "items": {"$ref": "#/$defs/validation"}},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/event"}}
+  },
+  "$defs": {
+    "taskState": {"type": "object", "required": ["status", "startedAt", "completedAt", "blockedReason", "validationResult"], "properties": {
+      "status": {"type": "string", "enum": ["PENDING", "READY", "IN_PROGRESS", "BLOCKED", "COMPLETED", "FAILED"]},
+      "startedAt": {"type": ["string", "null"]}, "completedAt": {"type": ["string", "null"]}, "blockedReason": {"type": ["string", "null"]},
+      "validationResult": {"$ref": "#/$defs/validation"},
+      "fileScopeValidation": {"type": "string", "enum": ["PASSED", "FAILED", "NOT_RUN"]},
+      "changedFiles": {"type": "array", "items": {"type": "string"}},
+      "snapshot": {"type": "object", "additionalProperties": {"type": "object"}}
+    }},
+    "validation": {"type": "object", "required": ["status", "details"], "properties": {"status": {"type": "string", "enum": ["PASSED", "FAILED", "NOT_RUN"]}, "details": {"type": "string"}}},
+    "event": {"type": "object", "required": ["taskId", "action", "from", "to", "at", "details"], "properties": {"taskId": {"type": "string"}, "action": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"}, "at": {"type": "string"}, "details": {"type": "string"}}}
+  }
+}

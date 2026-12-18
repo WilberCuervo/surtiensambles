@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Microservice work plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "serviceName", "specification", "tasks"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "runId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{2,79}$"},
+    "serviceName": {"type": "string", "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"},
+    "specification": {"type": "string", "minLength": 1},
+    "tasks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/task"}}
+  },
+  "$defs": {
+    "validationResult": {"type": "object", "additionalProperties": false, "required": ["status", "details"], "properties": {"status": {"type": "string", "enum": ["PASSED", "FAILED", "NOT_RUN"]}, "details": {"type": "string"}}},
+    "task": {"type": "object", "additionalProperties": false, "required": ["id", "phase", "role", "objective", "dependencies", "inputs", "allowedFiles", "deliverables", "acceptanceCriteria", "status", "validationResult"], "properties": {
+      "id": {"type": "string", "pattern": "^T[0-9]{2}$"}, "phase": {"type": "string", "minLength": 2},
+      "role": {"type": "string", "enum": ["ORCHESTRATOR", "ARCHITECT", "BACKEND", "DATABASE", "SECURITY", "TESTING", "DEVOPS", "DOCUMENTATION"]},
+      "objective": {"type": "string", "minLength": 5}, "dependencies": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+      "inputs": {"type": "array", "items": {"type": "string"}}, "allowedFiles": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+      "deliverables": {"type": "array", "minItems": 1, "items": {"type": "string"}}, "acceptanceCriteria": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+      "status": {"type": "string", "enum": ["PENDING", "READY", "IN_PROGRESS", "BLOCKED", "COMPLETED", "FAILED"]}, "validationResult": {"$ref": "#/$defs/validationResult"}
+    }}
+  }
+}

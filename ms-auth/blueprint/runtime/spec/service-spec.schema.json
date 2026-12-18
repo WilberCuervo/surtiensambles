@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://surtiensambles.local/blueprint/service-spec.schema.json",
+  "title": "Microservice specification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["serviceName", "domain", "description", "responsibilities", "features", "entities", "apiContracts", "integrations", "securityRequirements", "persistence", "technicalConstraints", "acceptanceCriteria"],
+  "properties": {
+    "serviceName": {"type": "string", "minLength": 3, "maxLength": 50, "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$", "description": "Lowercase kebab-case, without ms- prefix."},
+    "domain": {"type": "string", "minLength": 2, "maxLength": 120},
+    "description": {"type": "string", "minLength": 10, "maxLength": 1000},
+    "responsibilities": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 3}},
+    "features": {"type": "array", "items": {"$ref": "#/$defs/feature"}},
+    "entities": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "apiContracts": {"type": "array", "items": {"$ref": "#/$defs/apiContract"}},
+    "integrations": {"type": "array", "items": {"$ref": "#/$defs/integration"}},
+    "securityRequirements": {"type": "array", "items": {"type": "string", "minLength": 3}},
+    "persistence": {"$ref": "#/$defs/persistence"},
+    "technicalConstraints": {"type": "array", "items": {"type": "string", "minLength": 3}},
+    "acceptanceCriteria": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/criterion"}}
+  },
+  "$defs": {
+    "feature": {"type": "object", "additionalProperties": false, "required": ["id", "name", "description"], "properties": {"id": {"type": "string", "pattern": "^F-[0-9]{3}$"}, "name": {"type": "string", "minLength": 2, "maxLength": 100}, "description": {"type": "string", "minLength": 5, "maxLength": 1000}}},
+    "entity": {"type": "object", "additionalProperties": false, "required": ["name", "description", "fields"], "properties": {"name": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$"}, "description": {"type": "string", "minLength": 5}, "fields": {"type": "array", "items": {"type": "string", "minLength": 1}}}},
+    "apiContract": {"type": "object", "additionalProperties": false, "required": ["method", "path", "purpose", "authentication"], "properties": {"method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]}, "path": {"type": "string", "pattern": "^/[^ ]*$"}, "purpose": {"type": "string", "minLength": 5}, "authentication": {"type": "string", "enum": ["none", "required", "to-be-defined"]}, "request": {"type": "string"}, "response": {"type": "string"}}},
+    "integration": {"type": "object", "additionalProperties": false, "required": ["name", "purpose", "protocol"], "properties": {"name": {"type": "string", "minLength": 2}, "purpose": {"type": "string", "minLength": 5}, "protocol": {"type": "string", "enum": ["HTTP", "AMQP", "JDBC", "R2DBC", "FILE", "OTHER"]}}},
+    "persistence": {"type": "object", "additionalProperties": false, "required": ["engine", "reactive", "migrationStrategy"], "properties": {"engine": {"type": "string", "enum": ["none", "postgresql", "mysql", "mongodb", "other"]}, "reactive": {"type": "boolean"}, "migrationStrategy": {"type": "string", "minLength": 3}}},
+    "criterion": {"type": "object", "additionalProperties": false, "required": ["id", "description"], "properties": {"id": {"type": "string", "pattern": "^AC-[0-9]{3}$"}, "description": {"type": "string", "minLength": 5}}}
+  }
+}

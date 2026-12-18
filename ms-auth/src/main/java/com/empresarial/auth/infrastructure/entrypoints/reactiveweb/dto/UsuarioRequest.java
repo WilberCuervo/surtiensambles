@@ -2,19 +2,22 @@ package com.empresarial.auth.infrastructure.entrypoints.reactiveweb.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 public class UsuarioRequest {
-
-    @NotBlank(message = "El username es obligatorio")
+    @NotBlank
+    @Size(max = 100)
     private String username;
 
-    @Email(message = "Correo inválido")
-    @NotBlank(message = "El email es obligatorio")
+    @NotBlank
+    @Email
+    @Size(max = 254)
     private String email;
 
-    @NotBlank(message = "La contraseña es obligatoria")
+    @NotBlank
     private String password;
-
 }

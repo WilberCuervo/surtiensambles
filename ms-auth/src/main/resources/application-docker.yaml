@@ -3,24 +3,35 @@ spring:
     name: ms-auth
 
   r2dbc:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:authdb}
-    username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:postgres}
-    driver-class-name: org.postgresql.Driver
-    
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
+    url: r2dbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:authdb}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  flyway:
+    enabled: true
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:authdb}
+    user: ${DB_USER}
+    password: ${DB_PASSWORD}
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
 
 logging:
   level:
-    org.springframework.r2dbc: DEBUG
-    org.springframework.web: DEBUG
+    org.springframework.r2dbc: INFO
+    io.r2dbc.postgresql: INFO
 
 server:
   port: 8081
-  
+
 jwt:
-  secret: MiClaveSuperSecretaParaJwtQueDebeTenerMasDe32Caracteres
-  expiration: 86400000
+  issuer: ${JWT_ISSUER}
+  audience: ${JWT_AUDIENCE}
+  algorithm: ${JWT_ALGORITHM}
+  access-token-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS}
+  private-key-base64: ${JWT_PRIVATE_KEY_BASE64}
+  public-key-base64: ${JWT_PUBLIC_KEY_BASE64}
+
+session:
+  absolute-ttl-days: ${SESSION_ABSOLUTE_TTL_DAYS}
+  refresh-token-ttl-days: ${SESSION_REFRESH_TOKEN_TTL_DAYS}

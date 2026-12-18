@@ -1,18 +1,18 @@
 package com.empresarial.auth.infrastructure.entrypoints.reactiveweb.dto;
 
-import lombok.Builder;
-import lombok.Data;
+import java.time.Instant;
 
-@Data
+import lombok.Builder;
+import lombok.Getter;
+
+@Getter
 @Builder
 public class UsuarioResponse {
-
     private Long id;
-
     private String username;
-
     private String email;
-
-    private Boolean activo;
-
+    private String status;
+    private Instant emailVerifiedAt;
+    private Instant createdAt;
+    private Instant updatedAt;
 }

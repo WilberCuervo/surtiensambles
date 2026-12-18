@@ -1,15 +1,17 @@
 package com.empresarial.auth.infrastructure.entrypoints.reactiveweb.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 public class LoginRequest {
-	
-	@NotBlank
+    @NotBlank
+    @Size(max = 100)
     private String username;
 
     @NotBlank
     private String password;
-
 }
