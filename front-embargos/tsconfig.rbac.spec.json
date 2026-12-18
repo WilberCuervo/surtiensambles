@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/rbac-spec",
+    "types": ["jasmine"]
+  },
+  "include": ["src/app/core/guards/*.spec.ts", "src/**/*.d.ts"]
+}

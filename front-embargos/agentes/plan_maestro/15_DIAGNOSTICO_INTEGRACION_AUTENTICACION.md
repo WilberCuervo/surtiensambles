@@ -114,3 +114,52 @@ La suite test-auth usa Jasmine/Karma y HttpTestingController con el interceptor 
 ### Limitaciones y continuidad
 
 La suite general conserva dos importaciones heredadas incorrectas y cinco referencias al antiguo environment.apiPrefix. Quedan pendientes la validación end-to-end con Gateway/ms-auth/PostgreSQL, las pruebas PostgreSQL omitidas de la línea base y los fallos históricos de correo/SMTP. La fase estabiliza el frontend y queda validada por su suite específica; la certificación integral del sistema permanece pendiente. Fase 3.2.3 (guards y permisos), offline-first y Gateway G3 requieren sus respectivas autorizaciones.
+
+## 9. Fase 3.2.3 — Guards y autorización basada en permisos
+
+Línea base aprobada: 325d8d0. Rama de trabajo feature/frontend-rbac-authorization. Fecha de validación: 18 de diciembre de 2026.
+
+### A. Política de autenticación y navegación
+
+- AuthGuard funcional se aplica mediante canActivate y canActivateChild a /app. Sus resultados son una autorización o un UrlTree hacia login/MFA. Las rutas públicas /, /login y /mfa conservan su acceso; MFA exige el desafío activo.
+- resolveNavigationSession comparte el ciclo de AuthService. Durante refreshing espera el resultado de la renovación existente; si el acceso expiró y queda una sesión renovable, invoca refreshSession, sin implementar otra rotación. Se comprueba la generación de sesión después de renovar. Una sesión anónima, no validable o con renovación rechazada no autoriza la navegación.
+- returnUrl se restringe al árbol primario interno /app, con segmentos válidos, sin destinos externos, rutas auxiliares ni traversal. Se conserva entre login y MFA y se utiliza al completar la autenticación. Una entrada inválida conduce al dashboard.
+- En el layout activo, los cambios de sesión y NavigationEnd reevalúan todos los segmentos privados. El contenido se oculta al quedar sin autorización; una pérdida de permisos redirige a acceso denegado y la pérdida de sesión redirige al login. Las suscripciones terminan al destruir el layout.
+
+### B. Autorización por permisos
+
+AuthorizationService evalúa exclusivamente el claim permissions del JWT vigente, con comparación exacta. Los códigos canónicos del backend tienen máximo 100 caracteres, letras mayúsculas, dígitos y guiones bajos simples. Un claim ausente, no-array o con cualquier elemento inválido equivale a una colección vacía. Los permisos se obtienen en memoria y se recalculan al cambiar el estado de AuthService; no se almacenan ni se aceptan como datos externos. El backend continúa siendo la frontera de seguridad definitiva.
+
+Los permisos administrativos comprobados en RbacAuthorities son ROLE_READ, ROLE_MANAGE, PERMISSION_READ, PERMISSION_MANAGE, USER_READ y USER_ROLE_MANAGE. Esta fase no crea pantallas administrativas ni asigna permisos comerciales nuevos.
+
+Cada ruta privada alcanzable debe declarar data.access explícitamente, incluidos los segmentos intermedios y lazy-loaded. PermissionGuard exige una sesión válida y evalúa la política de cada ancestro de ruta:
+
+| Configuración | Resultado |
+| --- | --- |
+| { kind: 'authenticated' } | Cualquier sesión autenticada válida, sin permisos adicionales. |
+| { kind: 'permissions', permissions: ['ROLE_READ'] } | Exige ROLE_READ; ALL por defecto. |
+| { kind: 'permissions', permissions: ['ROLE_READ', 'USER_READ'], policy: 'ALL' } | Exige ambos. |
+| { kind: 'permissions', permissions: ['ROLE_READ', 'USER_READ'], policy: 'ANY' } | Exige al menos uno. |
+| Lista vacía, acceso ausente o política inválida | Denegación. |
+
+Actualmente /app, /app/dashboard y /app/access-denied declaran authenticated. La pantalla de acceso denegado conserva la sesión y ofrece regresar al dashboard. Las rutas restringidas con códigos reales del backend utilizadas para verificar ALL y ANY existen únicamente en el código de pruebas.
+
+Para incorporar un futuro módulo, declarar su política aprobada en data.access de la ruta dentro de /app, incluyendo los segmentos hijos, y apuntar el menú a su entrada estática. Por ejemplo, una futura consulta de roles podría requerir ROLE_READ, previa autorización funcional. El sidebar consulta las políticas de las rutas del Router mediante AuthorizationService, comparte la evaluación de los guards y oculta enlaces desconocidos o restringidos. Los módulos futuros sin ruta permanecen como opciones informativas para usuarios autenticados. Las entradas de menú de módulos lazy deben tener una ruta estática de entrada con política explícita.
+
+El refresh, logout y nuevo login actualizan el conjunto de permisos. La pérdida de un permiso que exige la ruta activa oculta el contenido y redirige a acceso denegado, sin cerrar una sesión válida.
+
+### C. Evidencia de validación
+
+| Validación | Resultado |
+| --- | --- |
+| TypeScript aplicación, autenticación, RBAC y shell | Exit 0 |
+| Build Angular | Exit 0; bundle inicial 882,87 kB, advertencia de presupuesto 500 kB. |
+| test-auth | 25 casos superados de 25. |
+| test-rbac | 22 casos superados de 22. |
+| test-shell | 7 casos superados de 7. |
+| TypeScript suite general | Exit 2; los siete errores heredados de la línea base. |
+| Suite general | Exit 1; bloqueada antes de ejecutar casos por los mismos errores. |
+
+Las suites se ejecutan con ChromeHeadless estándar, fuera del sandbox mediante autorización, con las protecciones del navegador habilitadas. Para test-shell se sustituye el lanzador antiguo por la configuración estándar de Angular CLI. Se mantienen las pruebas anteriores de autenticación y se actualizan las pruebas existentes del shell a la política de navegación privada aprobada. La nueva suite test-rbac valida navegación real, MFA, retorno interno, renovación, ALL/ANY, revocación durante navegación activa y cambios del menú.
+
+La suite general conserva dos importaciones heredadas incorrectas y cinco referencias al antiguo environment.apiPrefix, registradas como deuda técnica fuera de esta fase. Continúan pendientes la integración end-to-end con servicios reales, Gateway G3 y las validaciones de infraestructura de la línea base. No se modificaron los contratos de ms-auth ni Gateway.

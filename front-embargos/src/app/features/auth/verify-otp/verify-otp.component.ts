@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { safeReturnUrl } from '../../../core/navigation/return-url';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -20,6 +21,7 @@ export class VerifyOtpComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly isLoading = signal(false);
   readonly isResending = signal(false);
@@ -32,7 +34,7 @@ export class VerifyOtpComponent implements OnInit {
 
   ngOnInit(): void {
     if (!this.authService.hasPendingMfa()) {
-      void this.router.navigateByUrl('/login');
+      this.goBackToLogin();
     }
   }
 
@@ -48,7 +50,7 @@ export class VerifyOtpComponent implements OnInit {
     this.authService.verifyMfa(this.form.controls.code.value!).subscribe({
       next: () => {
         this.isLoading.set(false);
-        void this.router.navigateByUrl('/app/dashboard');
+        void this.router.navigateByUrl(safeReturnUrl(this.router, this.route.snapshot.queryParamMap.get('returnUrl')));
       },
       error: error => {
         this.isLoading.set(false);
@@ -76,7 +78,9 @@ export class VerifyOtpComponent implements OnInit {
 
   goBackToLogin(): void {
     this.authService.cancelMfa();
-    void this.router.navigateByUrl('/login');
+    void this.router.navigate(['/login'], { queryParams: {
+      returnUrl: safeReturnUrl(this.router, this.route.snapshot.queryParamMap.get('returnUrl'))
+    } });
   }
 
   private mfaErrorMessage(status: number | undefined, fallback: string): string {

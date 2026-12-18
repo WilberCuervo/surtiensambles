@@ -1,5 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { NgFor } from '@angular/common';
+import { Component, EventEmitter, inject, Input, Output } from '@angular/core';
+import { AsyncPipe, NgFor, NgIf } from '@angular/common';
+import { map } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+import { AuthorizationService } from '../../core/services/authorization.service';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,12 +13,12 @@ import { AppLogoComponent } from '../../shared/components/app-logo/app-logo.comp
 @Component({
   selector: 'app-private-sidebar',
   standalone: true,
-  imports: [NgFor, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, MatTooltipModule, AppLogoComponent],
+  imports: [AsyncPipe, NgFor, NgIf, RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, MatTooltipModule, AppLogoComponent],
   template: `
     <aside class="sidebar" [class.collapsed]="collapsed" [class.open]="mobileOpen" aria-label="Navegación principal">
       <div class="brand"><app-logo [compact]="collapsed && !mobileOpen" /></div>
       <nav>
-        <section *ngFor="let group of navigation" class="group" [attr.aria-label]="group.label">
+        <section *ngFor="let group of visibleNavigation$ | async" class="group" [attr.aria-label]="group.label">
           <p class="group-label">{{ group.label }}</p>
           <ng-container *ngFor="let item of group.items">
             <a *ngIf="item.available; else future" class="nav-item" [routerLink]="item.route" routerLinkActive="active" (click)="navigate.emit()" [attr.aria-label]="item.label">
@@ -38,6 +41,8 @@ import { AppLogoComponent } from '../../shared/components/app-logo/app-logo.comp
   `]
 })
 export class PrivateSidebarComponent {
+  private readonly authorization = inject(AuthorizationService);
+  private readonly auth = inject(AuthService);
   @Input() collapsed = false;
   @Input() mobileOpen = false;
   @Output() readonly navigate = new EventEmitter<void>();
@@ -49,4 +54,11 @@ export class PrivateSidebarComponent {
     { label: 'Logística', items: [{ label: 'Movimientos entre tiendas', icon: 'swap_horiz', description: 'Módulo futuro' }, { label: 'Picking', icon: 'checklist', description: 'Módulo futuro' }, { label: 'Despachos', icon: 'outbox', description: 'Módulo futuro' }] },
     { label: 'Administración', items: [{ label: 'Configuración', icon: 'settings', description: 'Módulo futuro' }, { label: 'Administración', icon: 'admin_panel_settings', description: 'Módulo futuro' }] }
   ];
+
+  readonly visibleNavigation$ = this.authorization.changes$.pipe(map(() => {
+    if (!this.auth.isLoggedInSync()) return [];
+    return this.navigation.map(group => ({ ...group, items: group.items.filter(item =>
+      item.route ? this.authorization.allowsMenuRoute(item.route) : !item.available) }))
+      .filter(group => group.items.length > 0);
+  }));
 }

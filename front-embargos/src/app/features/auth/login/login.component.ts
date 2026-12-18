@@ -1,7 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { safeReturnUrl } from '../../../core/navigation/return-url';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -30,6 +31,7 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly isLoading = signal(false);
   errorMessage = '';
@@ -61,7 +63,9 @@ export class LoginComponent {
     this.authService.login({ username: username!, password: password! }).subscribe({
       next: outcome => {
         this.isLoading.set(false);
-        void this.router.navigateByUrl(outcome === 'mfa-required' ? '/mfa' : '/app/dashboard');
+        const returnUrl = safeReturnUrl(this.router, this.route.snapshot.queryParamMap.get('returnUrl'));
+        void this.router.navigateByUrl(outcome === 'mfa-required'
+          ? this.router.createUrlTree(['/mfa'], { queryParams: { returnUrl } }) : returnUrl);
       },
       error: error => {
         this.isLoading.set(false);

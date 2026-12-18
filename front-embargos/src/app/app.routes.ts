@@ -1,4 +1,7 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './core/guards/auth.guard';
+import { permissionGuard } from './core/guards/permission.guard';
+import { AUTHENTICATED_ACCESS } from './core/services/authorization.service';
 
 export const routes: Routes = [
   {
@@ -21,11 +24,20 @@ export const routes: Routes = [
   },
   {
     path: 'app',
+    data: { access: AUTHENTICATED_ACCESS },
+    canActivate: [authGuard, permissionGuard],
+    canActivateChild: [authGuard, permissionGuard],
     loadComponent: () => import('./layouts/private-layout/private-layout.component').then(m => m.PrivateLayoutComponent),
     children: [
       {
         path: 'dashboard',
+        data: { access: AUTHENTICATED_ACCESS },
         loadComponent: () => import('./features/dashboard/dashboard/dashboard.component').then(m => m.DashboardComponent),
+      },
+      {
+        path: 'access-denied',
+        data: { access: AUTHENTICATED_ACCESS },
+        loadComponent: () => import('./features/auth/access-denied/access-denied.component').then(m => m.AccessDeniedComponent),
       },
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
     ],
