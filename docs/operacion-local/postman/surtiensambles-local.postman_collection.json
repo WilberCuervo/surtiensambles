@@ -1,0 +1,2763 @@
+{
+  "info": {
+    "name": "Surtiensambles — Operación local vía Gateway",
+    "description": "Solicitudes individuales, exclusivamente loopback del laboratorio manual. No ejecutar toda la colección como runner. Los tokens se capturan en valores locales de entorno; limpiar antes de exportar. Acciones sensibles exigen confirmación de un solo uso. Use cuentas descartables para revocación/reutilización.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const base=pm.environment.get(\"gatewayBaseUrl\") || \"\";",
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):8080$/.test(base)) { pm.execution.skipRequest(); }"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 — Verificación de infraestructura",
+      "item": [
+        {
+          "name": "Health público Gateway",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/actuator/health",
+            "description": "Propósito: Verificar proceso Gateway\nControlador/componente: Actuator Gateway. Caso de uso: HealthEndpoint.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. Debe indicar UP, no detalla el backend.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test(\"UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preflight CORS Angular",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "http://localhost:4200"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "Authorization"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Preflight real sin JWT\nControlador/componente: CorsConfig / SecurityConfig. Caso de uso: Spring Security WebFlux.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. Origin permitido y sin credenciales CORS.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test(\"Origen permitido\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(\"http://localhost:4200\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Routing autenticación (login vacío)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/login",
+            "description": "Propósito: Comprobar destino real\nControlador/componente: AuthController. Caso de uso: Validación DTO LoginRequest.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 400. 400 demuestra que ms-auth recibe y valida el JSON.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 400\", function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 — Bootstrap administrativo (procedimiento DBA)",
+      "item": [],
+      "description": "No hay endpoint de bootstrap autorizado. Siga 02_ADMINISTRACION_USUARIOS_ROLES_PERMISOS.md: registro, verificación por Mailpit, bootstrap-admin.sql en la base exclusiva y nuevo login. Luego use las solicitudes RBAC con el JWT administrativo."
+    },
+    {
+      "name": "02 — Registro de usuarios",
+      "item": [
+        {
+          "name": "Registrar usuario (guardar userId de objetivo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/register",
+            "description": "Propósito: Crear identidad y credencial BCrypt\nControlador/componente: AuthController. Caso de uso: RegisterUserUseCase.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 201. Respuesta PENDING_VERIFICATION, guardar userId; no hay roles automáticos.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"username\": pm.variables.get(\"username\"), \"email\": pm.variables.get(\"email\"), \"password\": pm.variables.get(\"password\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 201\", function () { pm.expect([201]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 201) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"userId\", b.id); }",
+                  "if (pm.response.code === 201) pm.test(\"Pendiente\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING_VERIFICATION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitar verificación por Mailpit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/email/verification",
+            "description": "Propósito: Solicitar token por correo local\nControlador/componente: AuthController. Caso de uso: VerifyEmailUseCase.request.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 202. Buscar mensaje en Mailpit; 202 neutral no garantiza entrega.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"email\": pm.variables.get(\"email\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 202\", function () { pm.expect([202]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar token de verificación",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/email/verification/confirm",
+            "description": "Propósito: Activar cuenta con token copiado de Mailpit\nControlador/componente: AuthController. Caso de uso: VerifyEmailUseCase.confirm.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 verified=true; false indica token no válido, usado o vencido.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{verificationToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"token\": pm.variables.get(\"verificationToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test(\"Correo verificado\", () => pm.expect(pm.response.json().verified).to.eql(true));",
+                  "pm.environment.unset(\"verificationToken\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 — Login",
+      "item": [
+        {
+          "name": "Login principal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/login",
+            "description": "Propósito: Iniciar sesión de cuenta seleccionada\nControlador/componente: AuthController. Caso de uso: AuthenticateUserUseCase.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 con par rotatorio o desafío MFA. No mostrar ni exportar valores capturados.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset(\"accessToken\");",
+                  "pm.environment.unset(\"refreshToken\");",
+                  "pm.environment.unset(\"sessionId\");",
+                  "pm.environment.unset(\"challengeId\");",
+                  "pm.environment.unset(\"profileUserId\");",
+                  "pm.request.body.update(JSON.stringify({\"username\": pm.variables.get(\"username\"), \"password\": pm.variables.get(\"password\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\"); pm.environment.set(\"challengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"accessToken\", b.token); pm.environment.set(\"refreshToken\", b.refreshToken); pm.environment.set(\"sessionId\", b.sessionId); pm.environment.unset(\"challengeId\"); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login descartable (cuenta diferente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/login",
+            "description": "Propósito: Crear una sesión de pruebas independiente\nControlador/componente: AuthController. Caso de uso: AuthenticateUserUseCase.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. Guardar variables test*, usar solo identidad sintética diferente a principal.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"testAccessToken\");",
+                  "pm.environment.unset(\"testRefreshToken\");",
+                  "pm.environment.unset(\"testSessionId\");",
+                  "pm.environment.unset(\"testChallengeId\");",
+                  "pm.environment.unset(\"previousTestRefreshToken\");",
+                  "pm.environment.unset(\"testUserId\");",
+                  "pm.request.body.update(JSON.stringify({\"username\": pm.variables.get(\"testUsername\"), \"password\": pm.variables.get(\"testPassword\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.set(\"testChallengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"testAccessToken\", b.token); pm.environment.set(\"testRefreshToken\", b.refreshToken); pm.environment.set(\"testSessionId\", b.sessionId); pm.environment.unset(\"testChallengeId\"); }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 — Perfil autenticado",
+      "item": [
+        {
+          "name": "Perfil propio",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Consultar identidad del principal autenticado\nControlador/componente: UsuarioController. Caso de uso: GetUserUseCase.\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 id, username, email, status; profileUserId no sustituye userId objetivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"profileUserId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil alias auth",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/profile",
+            "description": "Propósito: Consultar alias de perfil\nControlador/componente: AuthController. Caso de uso: GetUserUseCase.\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 UsuarioResponse.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"profileUserId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perfil de cuenta descartable",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Confirmar identidad de sesión descartable\nControlador/componente: UsuarioController. Caso de uso: GetUserUseCase.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200, guardar testUserId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"testUserId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar perfil descartable",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Actualizar identidad propia controlada\nControlador/componente: UsuarioController. Caso de uso: UpdateUserUseCase.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200; si cambia email se borra emailVerifiedAt; verificar de nuevo. 409 duplicado, 400 inválido.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{updateUsername}}\",\n  \"email\": \"{{updateEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"username\": pm.variables.get(\"updateUsername\"), \"email\": pm.variables.get(\"updateEmail\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambiar contraseña descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/password/change",
+            "description": "Propósito: Cambio de contraseña propia\nControlador/componente: PasswordController. Caso de uso: ChangePasswordUseCase.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204 revoca refresh de todas las sesiones de esa cuenta; actualizar contraseña local y volver a iniciar.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{testPassword}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"currentPassword\": pm.variables.get(\"testPassword\"), \"newPassword\": pm.variables.get(\"newPassword\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });",
+                  "if(pm.response.code===204){ pm.environment.set(\"testPassword\", pm.environment.get(\"newPassword\")); pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.unset(\"newPassword\"); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Eliminar identidad descartable (lógico)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Marcar cuenta de prueba como DELETED\nControlador/componente: UsuarioController. Caso de uso: DeleteUserUseCase.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204. No recuperable por API; nunca usar administrador; la revocación inmediata de JWT no está implementada.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });",
+                  "if(pm.response.code===204){pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\");}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 — Gestión de roles",
+      "item": [
+        {
+          "name": "Crear rol de prueba",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles",
+            "description": "Propósito: Crear rol genérico\nControlador/componente: RolesController. Caso de uso: RbacUseCase.createRole (ROLE_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 201. 201 guarda roleId; 409 si código ya existe.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{roleCode}}\",\n  \"nombre\": \"{{roleName}}\",\n  \"descripcion\": \"{{roleDescription}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"code\": pm.variables.get(\"roleCode\"), \"nombre\": pm.variables.get(\"roleName\"), \"descripcion\": pm.variables.get(\"roleDescription\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 201\", function () { pm.expect([201]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 201) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"roleId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles",
+            "description": "Propósito: Consultar catálogo\nControlador/componente: RolesController. Caso de uso: RbacUseCase.listRoles (ROLE_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array de RoleResponse.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar rol por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}",
+            "description": "Propósito: Consultar rol identificado\nControlador/componente: RolesController. Caso de uso: RbacUseCase.getRole (ROLE_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 objeto con id/code/nombre/activo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"roleId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar rol por código",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/code/{{roleCode}}",
+            "description": "Propósito: Resolver ID por código\nControlador/componente: RolesController. Caso de uso: RbacUseCase.getRoleByCode (ROLE_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200, guarda roleId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"roleId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar rol de prueba",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}",
+            "description": "Propósito: Actualizar descripción o estado\nControlador/componente: RolesController. Caso de uso: RbacUseCase.updateRole (ROLE_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 mantiene código; rol debe ser el de prueba.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{roleName}}\",\n  \"descripcion\": \"{{roleDescription}}\",\n  \"activo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"nombre\": pm.variables.get(\"roleName\"), \"descripcion\": pm.variables.get(\"roleDescription\"), \"activo\": true}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar rol de prueba",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}",
+            "description": "Propósito: Desactivación lógica\nControlador/componente: RolesController. Caso de uso: RbacUseCase.deactivateRole (ROLE_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 activo=false; conserva relaciones; seleccionar sólo rol de prueba.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if(pm.response.code===200) pm.test(\"Rol inactivo\",()=>pm.expect(pm.response.json().activo).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 — Gestión de permisos",
+      "item": [
+        {
+          "name": "Crear permiso administrativo (si no existe)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions",
+            "description": "Propósito: Crear código real ausente o verificar duplicado\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.createPermission (PERMISSION_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 201 o 409. 201 guarda permissionId; 409 esperado tras bootstrap para los seis permisos existentes. Consultar por código.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{permissionCode}}\",\n  \"nombre\": \"{{permissionName}}\",\n  \"descripcion\": \"{{permissionDescription}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"code\": pm.variables.get(\"permissionCode\"), \"nombre\": pm.variables.get(\"permissionName\"), \"descripcion\": pm.variables.get(\"permissionDescription\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 201/409\", function () { pm.expect([201,409]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 201) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"permissionId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar permisos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions",
+            "description": "Propósito: Consultar catálogo\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.listPermissions (PERMISSION_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar permiso por ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions/{{permissionId}}",
+            "description": "Propósito: Consultar permiso\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.getPermission (PERMISSION_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 objeto.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"permissionId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar permiso por código",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions/code/{{permissionCode}}",
+            "description": "Propósito: Resolver ID de permiso existente\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.getPermissionByCode (PERMISSION_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200, guarda permissionId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) { const b=pm.response.json(); if (b.id != null) pm.environment.set(\"permissionId\", b.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Actualizar permiso (solo base aislada)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions/{{permissionId}}",
+            "description": "Propósito: Actualizar metadata de permiso\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.updatePermission (PERMISSION_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200; código estable; puede impactar catálogo global, no ejecutar en datos compartidos.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{permissionName}}\",\n  \"descripcion\": \"{{permissionDescription}}\",\n  \"activo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"nombre\": pm.variables.get(\"permissionName\"), \"descripcion\": pm.variables.get(\"permissionDescription\"), \"activo\": true}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Desactivar permiso (solo base aislada adicional)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/permissions/{{permissionId}}",
+            "description": "Propósito: Desactivar permiso de forma lógica\nControlador/componente: PermissionsController. Caso de uso: RbacUseCase.deactivatePermission (PERMISSION_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 activo=false. Si pertenece a admin puede impedir operación futura. No usar LOCAL_ADMIN ni catálogo principal.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if(pm.response.code===200) pm.test(\"Permiso inactivo\",()=>pm.expect(pm.response.json().activo).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 — Asignaciones RBAC",
+      "item": [
+        {
+          "name": "Asociar permiso a rol",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}/permissions/{{permissionId}}",
+            "description": "Propósito: Agregar permiso existente a rol de prueba\nControlador/componente: RolesController. Caso de uso: RbacUseCase.associatePermission (PERMISSION_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204, 409 relación existente, 404 referencia ausente, 400 inactivo.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar permisos de rol",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}/permissions",
+            "description": "Propósito: Ver relación\nControlador/componente: RolesController. Caso de uso: RbacUseCase.permissionsForRole (PERMISSION_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array de PermissionResponse.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Asignar rol a usuario objetivo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/{{userId}}/roles/{{roleId}}",
+            "description": "Propósito: Conceder rol previamente revisado\nControlador/componente: UserAuthorizationController. Caso de uso: RbacUseCase.assignRole (USER_ROLE_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204; userId objetivo fue capturado al registrar; no confundirlo con profileUserId.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar rol a usuario objetivo",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/{{userId}}/roles/{{roleId}}",
+            "description": "Propósito: Retirar relación\nControlador/componente: UserAuthorizationController. Caso de uso: RbacUseCase.revokeRole (USER_ROLE_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204; 404 si relación ausente; no retirar el único rol de admin.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar permiso de rol",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles/{{roleId}}/permissions/{{permissionId}}",
+            "description": "Propósito: Retirar relación de rol de prueba\nControlador/componente: RolesController. Caso de uso: RbacUseCase.revokePermission (PERMISSION_MANAGE).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204 o 404 si no existe; no alterar rol inicial.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 — Validación de permisos efectivos",
+      "item": [
+        {
+          "name": "Consultar roles de usuario objetivo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/{{userId}}/roles",
+            "description": "Propósito: Consultar asignaciones\nControlador/componente: UserAuthorizationController. Caso de uso: RbacUseCase.rolesForUser (USER_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array; usuario objetivo independiente del principal.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar permisos efectivos de usuario objetivo",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/{{userId}}/permissions",
+            "description": "Propósito: Consultar permisos efectivos desde persistencia\nControlador/componente: UserAuthorizationController. Caso de uso: RbacUseCase.effectivePermissions (USER_READ).\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array; roles y permisos activos; JWT previo se actualiza en refresh.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cuenta sin permisos: roles denegados",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/roles",
+            "description": "Propósito: Validar 403 real de sesión limitada\nControlador/componente: RolesController. Caso de uso: @PreAuthorize ROLE_READ.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 403. 403 y perfil propio de la cuenta sigue accesible.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 403\", function () { pm.expect([403]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 — MFA",
+      "item": [
+        {
+          "name": "Verificar MFA principal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/mfa/verify",
+            "description": "Propósito: Completar desafío actual\nControlador/componente: AuthController. Caso de uso: MfaService.verify.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 y tokens válidos; código incorrecto o vencido 401.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"challengeId\": pm.variables.get(\"challengeId\"), \"code\": pm.variables.get(\"otpCode\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\"); pm.environment.set(\"challengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"accessToken\", b.token); pm.environment.set(\"refreshToken\", b.refreshToken); pm.environment.set(\"sessionId\", b.sessionId); pm.environment.unset(\"challengeId\"); }",
+                  "}",
+                  "pm.environment.unset(\"otpCode\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reenviar MFA principal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/mfa/resend",
+            "description": "Propósito: Solicitar nuevo código\nControlador/componente: AuthController. Caso de uso: MfaService.resend.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 202. 202 neutral; comprobar mensaje nuevo Mailpit, no asumir envío.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{challengeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"challengeId\": pm.variables.get(\"challengeId\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 202\", function () { pm.expect([202]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar MFA descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/mfa/verify",
+            "description": "Propósito: Completar desafío de cuenta sintética\nControlador/componente: AuthController. Caso de uso: MfaService.verify.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 captura test tokens.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{testChallengeId}}\",\n  \"code\": \"{{testOtpCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"challengeId\": pm.variables.get(\"testChallengeId\"), \"code\": pm.variables.get(\"testOtpCode\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.set(\"testChallengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"testAccessToken\", b.token); pm.environment.set(\"testRefreshToken\", b.refreshToken); pm.environment.set(\"testSessionId\", b.sessionId); pm.environment.unset(\"testChallengeId\"); }",
+                  "}",
+                  "pm.environment.unset(\"testOtpCode\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MFA incorrecto descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/mfa/verify",
+            "description": "Propósito: Comprobar rechazo\nControlador/componente: AuthController. Caso de uso: MfaService.verify.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 401. 401; elegir seis dígitos distintos al mensaje real; consume intento.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{testChallengeId}}\",\n  \"code\": \"{{invalidOtpCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"challengeId\": pm.variables.get(\"testChallengeId\"), \"code\": pm.variables.get(\"invalidOtpCode\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reenviar MFA descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/mfa/resend",
+            "description": "Propósito: Reenviar desafío de cuenta sintética\nControlador/componente: AuthController. Caso de uso: MfaService.resend.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 202. 202 y nuevo correo cuando procede.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challengeId\": \"{{testChallengeId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"challengeId\": pm.variables.get(\"testChallengeId\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 202\", function () { pm.expect([202]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 — Refresh token",
+      "item": [
+        {
+          "name": "Refresh principal (una vez)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/refresh",
+            "description": "Propósito: Rotar credenciales actuales\nControlador/componente: AuthController. Caso de uso: SessionUseCase.refresh.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 reemplaza ambos tokens, conserva sessionId; si respuesta incierta, limpiar credenciales y login.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"refreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\"); pm.environment.set(\"challengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"accessToken\", b.token); pm.environment.set(\"refreshToken\", b.refreshToken); pm.environment.set(\"sessionId\", b.sessionId); pm.environment.unset(\"challengeId\"); }",
+                  "}",
+                  "if(pm.response.code!==200){pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\");}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh descartable (guardar anterior para prueba aislada)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/refresh",
+            "description": "Propósito: Rotación única de sesión independiente\nControlador/componente: AuthController. Caso de uso: SessionUseCase.refresh.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 guarda nuevo par y anterior solo para prueba explícita de reutilización.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{testRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "pm.environment.set(\"previousTestRefreshToken\", pm.environment.get(\"testRefreshToken\"));",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"testRefreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) {",
+                  " const b = pm.response.json();",
+                  " if (b.mfaRequired) { pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.set(\"testChallengeId\", b.challengeId); pm.test(\"Desafío MFA sin tokens\", () => {pm.expect(b.challengeId).to.be.ok; pm.expect(b.token == null && b.refreshToken == null).to.be.true;}); } else { pm.test(\"Par de tokens y sesión\", () => {pm.expect(b.token).to.be.a(\"string\"); pm.expect(b.refreshToken).to.be.a(\"string\"); pm.expect(b.sessionId).to.be.a(\"string\");}); pm.environment.set(\"testAccessToken\", b.token); pm.environment.set(\"testRefreshToken\", b.refreshToken); pm.environment.set(\"testSessionId\", b.sessionId); pm.environment.unset(\"testChallengeId\"); }",
+                  "}",
+                  "if(pm.response.code!==200){pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.unset(\"previousTestRefreshToken\");}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 — Gestión de sesiones",
+      "item": [
+        {
+          "name": "Consultar sesiones propias",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/sessions",
+            "description": "Propósito: Inventario de sesiones\nControlador/componente: AuthController. Caso de uso: SessionUseCase.listSessions.\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200 array SessionView; no devuelve tokens.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200) pm.test(\"Forma JSON\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar sesiones descartables",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/sessions",
+            "description": "Propósito: Confirmar sesión descartable identificada\nControlador/componente: AuthController. Caso de uso: SessionUseCase.listSessions.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 200. 200, comparar testSessionId con id de respuesta.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar sólo sesión descartable",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/sessions/{{testSessionId}}",
+            "description": "Propósito: Revocar sesión propia de prueba\nControlador/componente: AuthController. Caso de uso: SessionUseCase.revokeSession.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204; siguiente refresh descartable 401; access previo puede continuar hasta exp.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revocar todas las sesiones de cuenta descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/logout-all",
+            "description": "Propósito: Revocar sesiones de cuenta sintética\nControlador/componente: AuthController. Caso de uso: SessionUseCase.revokeAll.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204; renovar exige iniciar sesión. No cuenta principal.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 — Logout",
+      "item": [
+        {
+          "name": "Logout principal manual",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/logout",
+            "description": "Propósito: Cerrar sesión seleccionada\nControlador/componente: AuthController. Caso de uso: SessionUseCase.logout.\nAcceso: JWT de la cuenta principal y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204, se limpian variables cliente; access previamente emitido sigue hasta exp.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"accessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"refreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });",
+                  "if(pm.response.code===204){pm.environment.unset(\"accessToken\"); pm.environment.unset(\"refreshToken\"); pm.environment.unset(\"sessionId\"); pm.environment.unset(\"profileUserId\");}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout descartable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/logout",
+            "description": "Propósito: Cerrar sesión independiente\nControlador/componente: AuthController. Caso de uso: SessionUseCase.logout.\nAcceso: JWT de cuenta descartable y permiso indicado por el contrato del manual 02.\nResultado esperado: HTTP 204. 204; limpiar test tokens.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{testAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{testRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "if (!pm.environment.get(\"testAccessToken\")) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"testRefreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 204\", function () { pm.expect([204]).to.include(pm.response.code); });",
+                  "if(pm.response.code===204){pm.environment.unset(\"testAccessToken\"); pm.environment.unset(\"testRefreshToken\"); pm.environment.unset(\"testSessionId\"); pm.environment.unset(\"previousTestRefreshToken\");}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 — Pruebas negativas de seguridad",
+      "item": [
+        {
+          "name": "Perfil sin JWT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Prueba de frontera\nControlador/componente: SecurityConfig Gateway. Caso de uso: Resource Server.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 401. 401 antes del backend.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "JWT inválido",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/users/me",
+            "description": "Propósito: Rechazar token no válido\nControlador/componente: JwtDecoderConfig Gateway. Caso de uso: Validación JWT.\nAcceso: Bearer inválido deliberado.\nResultado esperado: HTTP 401. 401.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{invalidToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login contraseña incorrecta (cuenta de prueba)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/login",
+            "description": "Propósito: Rechazar credencial incorrecta\nControlador/componente: AuthController. Caso de uso: AuthenticateUserUseCase.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 401. 401; no repita hasta provocar bloqueo involuntario.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{testUsername}}\",\n  \"password\": \"{{wrongPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"username\": pm.variables.get(\"testUsername\"), \"password\": pm.variables.get(\"wrongPassword\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh descartable ya revocado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/refresh",
+            "description": "Propósito: Demostrar invalidez posterior a revocación explícita\nControlador/componente: AuthController. Caso de uso: SessionUseCase.refresh.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 401. 401 INVALID_REFRESH_TOKEN; volver a login.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{testRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"testRefreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });",
+                  "pm.environment.unset(\"testAccessToken\");",
+                  "pm.environment.unset(\"testRefreshToken\");",
+                  "pm.environment.unset(\"testSessionId\");",
+                  "pm.environment.unset(\"previousTestRefreshToken\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reutilizar refresh anterior DESCARTABLE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/refresh",
+            "description": "Propósito: Demostrar detección de reutilización\nControlador/componente: AuthController. Caso de uso: SessionUseCase.refresh.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 401. 401 y familia revocada; el siguiente refresh de reemplazo también debe dar 401. Exclusivamente cuenta de prueba, no repetir.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{previousTestRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "if (!pm.environment.get(\"testUsername\") || pm.environment.get(\"testUsername\").toLowerCase() === \"wcuervo\" || pm.environment.get(\"testUsername\").toLowerCase() === (pm.environment.get(\"username\") || \"\").toLowerCase()) { pm.execution.skipRequest(); }",
+                  "if (!pm.environment.get(\"previousTestRefreshToken\")) {pm.execution.skipRequest();}",
+                  "pm.request.body.update(JSON.stringify({\"refreshToken\": pm.variables.get(\"previousTestRefreshToken\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 401\", function () { pm.expect([401]).to.include(pm.response.code); });",
+                  "pm.environment.unset(\"previousTestRefreshToken\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recuperación neutral (proveedor no operativo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/password/recovery",
+            "description": "Propósito: Verificar neutralidad\nControlador/componente: PasswordController. Caso de uso: PasswordRecoveryUseCase.requestRecovery.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 200. 200 message; en esta versión no se entrega token de reset aunque Mailpit funcione.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({\"email\": pm.variables.get(\"email\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 200\", function () { pm.expect([200]).to.include(pm.response.code); });",
+                  "pm.test(\"Mensaje neutral\",()=>pm.expect(pm.response.json().message).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset inválido (sin proveedor operativo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayBaseUrl}}/api/auth/password/reset",
+            "description": "Propósito: Validar rechazo de token inválido\nControlador/componente: PasswordController. Caso de uso: PasswordRecoveryUseCase.completeRecovery.\nAcceso: público (sin Bearer).\nResultado esperado: HTTP 400. 400; el reset positivo requiere una fuente legítima de token que hoy no existe.\nAcción sensible: establecer confirmAction=AUTORIZO_LOCAL_DESCARTABLE para este envío individual. Se consume al enviar.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"invalid-reset-example\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get(\"confirmAction\") !== \"AUTORIZO_LOCAL_DESCARTABLE\") { pm.execution.skipRequest(); }",
+                  "pm.environment.unset(\"confirmAction\");",
+                  "pm.request.body.update(JSON.stringify({\"token\": \"invalid-reset-example\", \"newPassword\": pm.variables.get(\"newPassword\")}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP esperado 400\", function () { pm.expect([400]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

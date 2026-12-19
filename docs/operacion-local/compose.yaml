@@ -1,0 +1,65 @@
+name: surtiensambles-local
+services:
+  postgres:
+    image: postgres:17
+    container_name: surti-local-postgres
+    env_file: .env.postgres
+    ports: ["127.0.0.1:55433:5432"]
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: [CMD, pg_isready, -U, surti_local, -d, surtiensambles_local]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [local]
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: surti-local-mailpit
+    ports: ["127.0.0.1:18026:8025", "127.0.0.1:11025:1025"]
+    networks: [local]
+  ms-auth:
+    profiles: [full]
+    image: surtiensambles/ms-auth:local
+    build: ../../.local-backup/operacion-local-build/ms-auth
+    container_name: surti-local-auth
+    env_file: .env.auth
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      postgres: {condition: service_healthy}
+      mailpit: {condition: service_started}
+    networks:
+      local:
+        aliases: [ms-auth]
+  gateway:
+    profiles: [full]
+    image: surtiensambles/ms-gateway:local
+    build: ../../.local-backup/operacion-local-build/ms-gateway
+    container_name: surti-local-gateway
+    env_file: .env.gateway
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [ms-auth]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == 'HTTP/1.1 200 '* ]]"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks: [local]
+  angular:
+    profiles: [web]
+    image: surtiensambles/angular:local
+    build: ../../.local-backup/operacion-local-build/angular
+    container_name: surti-local-angular
+    ports: ["127.0.0.1:4200:80"]
+    networks: [local]
+networks:
+  local:
+    name: surti-local-net
+    external: true
+volumes:
+  postgres-data:
+    name: surti-local-pgdata
+    external: true
